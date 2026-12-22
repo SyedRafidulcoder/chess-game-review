@@ -947,7 +947,7 @@ export function App() {
         {/* Right Sidebar: Tabbed Panel */}
         <aside className="flex h-[calc(100vh-84px)] min-h-[480px] flex-col overflow-hidden rounded-2xl bg-[#262421] ring-1 ring-white/8">
           {/* Sidebar Tabs */}
-          <div className="grid grid-cols-3 border-b border-white/8 bg-[#201f1c] p-1">
+          <div data-tab={activeTab} className="tabs grid grid-cols-3 border-b border-white/8 bg-[#201f1c] p-1">
             {(
               [
                 { id: 'review', label: 'Review', icon: Sparkles },
@@ -974,7 +974,7 @@ export function App() {
           </div>
 
           {/* Tab Content */}
-          <div className="custom-scroll flex-1 overflow-y-auto p-3.5">
+          <div key={activeTab} className="tab-in custom-scroll flex-1 overflow-y-auto p-3.5">
             {activeTab === 'review' && (
               <ReviewTab
                 meta={meta}

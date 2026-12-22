@@ -196,7 +196,7 @@ export const BoardArea: React.FC<BoardAreaProps> = ({
           },
           showNotation: true,
           showAnimations: true,
-          animationDurationInMs: 180,
+          animationDurationInMs: document.documentElement.dataset.motion === 'off' ? 0 : 260,
           allowDragging: isRetrying,
           allowDrawingArrows: true,
           onPieceDrop: ({ sourceSquare, targetSquare }: PieceDropHandlerArgs) => {

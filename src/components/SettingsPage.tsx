@@ -34,6 +34,30 @@ export function SettingsPage({ settings: s, onChange, onClose }: Props) {
             {Object.values(BOARD_THEMES).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
+        <label className="block space-y-1 text-sm">
+          <span>Glass style</span>
+          <select className={field} value={s.glass} onChange={(e) => onChange({ glass: e.target.value } as Partial<Settings>)}>
+            <option value="liquid">Liquid glass</option><option value="frosted">Frosted</option><option value="off">Solid</option>
+          </select>
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span>Animations</span>
+          <select className={field} value={s.motion} onChange={(e) => onChange({ motion: e.target.value } as Partial<Settings>)}>
+            <option value="full">Full</option><option value="subtle">Subtle</option><option value="off">Off</option>
+          </select>
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span>Accent colour</span>
+          <select className={field} value={s.accent} onChange={(e) => onChange({ accent: e.target.value } as Partial<Settings>)}>
+            <option value="#81b64c">Green</option><option value="#4cc3ff">Ice blue</option><option value="#b794ff">Violet</option><option value="#ffb340">Amber</option><option value="#ff6b8b">Rose</option>
+          </select>
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span>Glass blur: {s.blur}px</span>
+          <input type="range" min={4} max={36} value={s.blur} className="w-full" onChange={(e) => onChange({ blur: Number(e.target.value) })} />
+        </label>
+        {toggle('Moving background', s.aurora, (v) => onChange({ aurora: v }))}
+        {toggle('Edge refraction (Chrome and Android)', s.refract, (v) => onChange({ refract: v }))}
         {toggle('Sound', !s.muted, (v) => onChange({ muted: !v }))}
         {toggle('Engine arrows (up to 3)', s.arrows, (v) => onChange({ arrows: v }))}
         <h3 className="font-bold">Engine</h3>
