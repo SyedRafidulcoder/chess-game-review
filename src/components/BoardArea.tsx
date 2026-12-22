@@ -1,3 +1,4 @@
+import { MoveFx } from './MoveFx';
 import React, { useMemo } from 'react';
 import { Chessboard, type Arrow, type PieceDropHandlerArgs, type SquareHandlerArgs } from 'react-chessboard';
 import {
@@ -219,6 +220,7 @@ export const BoardArea: React.FC<BoardAreaProps> = ({
                   <div className="check-square-glow pointer-events-none absolute inset-0 z-0" />
                 )}
                 <div className="relative z-10 h-full w-full">{children}</div>
+                {showBadge && <MoveFx key={`fx-${lastMove!.ply}-${currentAnalysis.classification}`} kind={currentAnalysis.classification} />}
                 {showBadge && (
                   <div
                     key={`${lastMove!.ply}-${currentAnalysis.classification}`}
