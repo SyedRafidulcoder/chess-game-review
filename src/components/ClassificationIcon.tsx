@@ -113,6 +113,8 @@ export const ClassificationIcon: React.FC<Props> = ({
             ?
           </text>
         );
+      case 'miss':
+        return <path d="M11 11l10 10M21 11L11 21" stroke="#ffffff" strokeWidth="3.6" strokeLinecap="round" />;
       case 'blunder':
         return (
           <text

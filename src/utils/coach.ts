@@ -252,6 +252,11 @@ export function generateCoachCommentary(input: CoachInput): { headline: string; 
       };
     }
 
+    case 'miss':
+      return {
+        headline: `${move.san} is a miss`,
+        text: `There was a chance to take control here${input.bestMoveSan ? ` with ${input.bestMoveSan}` : ''}, and it slipped by.`,
+      };
     case 'blunder': {
       if (isMissedMate) {
         return {

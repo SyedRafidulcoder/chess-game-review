@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { SAMPLE_GAMES } from './data/sampleGames';
 import {
+  CLASSIFICATION_META,
   type BoardThemeId,
   type EngineLine,
   type EngineTelemetry,
@@ -38,6 +39,7 @@ import {
   parseNativeUpdatePayload,
   type UpdateState,
 } from './utils/updater';
+import { ClassificationIcon } from './components/ClassificationIcon';
 import { BoardArea } from './components/BoardArea';
 import { EvalBar } from './components/EvalBar';
 import { PlayerBanner } from './components/PlayerBanner';
@@ -239,7 +241,10 @@ export function App() {
                 prevEval,
                 posEval,
                 [...sanHistory],
-                stillInOpening
+                stillInOpening,
+                ply > 1 && analysisMap.has(ply - 1)
+                  ? { move: targetMoves[ply - 2], analysis: analysisMap.get(ply - 1)! }
+                  : undefined
               );
               if (analyzed.classification !== 'book') {
                 stillInOpening = false;
@@ -536,7 +541,7 @@ export function App() {
     const arr: number[] = [];
     for (const m of moves) {
       const a = analyses.get(m.ply);
-      if (a && ['inaccuracy', 'mistake', 'blunder'].includes(a.classification)) {
+      if (a && ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(a.classification)) {
         arr.push(m.ply);
       }
     }
@@ -652,6 +657,8 @@ export function App() {
     telemetry.totalPlies > 0
       ? Math.min(100, Math.round((telemetry.currentPly / telemetry.totalPlies) * 100))
       : 0;
+
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   const topPlayer = flipped ? 'w' : 'b';
   const bottomPlayer = flipped ? 'b' : 'w';
@@ -793,7 +800,21 @@ export function App() {
                 />
               </div>
 
-              <div className="flex-1 min-w-0">
+              <div
+                className="flex-1 min-w-0 touch-pan-y"
+                onTouchStart={(e) => {
+                  swipeStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                }}
+                onTouchEnd={(e) => {
+                  const start = swipeStart.current;
+                  if (!start || isRetrying) return;
+                  const dx = e.changedTouches[0].clientX - start.x;
+                  const dy = e.changedTouches[0].clientY - start.y;
+                  if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+                  setIsPlaying(false);
+                  goToPly(currentPly + (dx < 0 ? 1 : -1), true);
+                }}
+              >
                 <BoardArea
                   fen={displayedFen}
                   lastMove={currentMove}
@@ -846,6 +867,24 @@ export function App() {
               themeId={themeId}
               onChangeTheme={setThemeId}
             />
+
+            {currentAnalysis && currentMove && !isRetrying && (
+              <div
+                aria-live="polite"
+                className="mt-2 flex items-center gap-3 rounded-xl border-l-4 bg-[#302e2b] px-3 py-2.5"
+                style={{ borderColor: CLASSIFICATION_META[currentAnalysis.classification].color }}
+              >
+                <ClassificationIcon classification={currentAnalysis.classification} size={32} />
+                <div className="min-w-0 text-sm">
+                  <div className="font-bold">
+                    {currentMove.san}: {CLASSIFICATION_META[currentAnalysis.classification].label}
+                  </div>
+                  <div className="text-xs text-[#a8a49e]">
+                    {CLASSIFICATION_META[currentAnalysis.classification].description}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Keyboard hint strip */}
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[#76726c]">

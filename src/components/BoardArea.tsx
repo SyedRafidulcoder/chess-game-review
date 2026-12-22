@@ -92,6 +92,7 @@ export const BoardArea: React.FC<BoardAreaProps> = ({
       currentAnalysis &&
       (currentAnalysis.classification === 'inaccuracy' ||
         currentAnalysis.classification === 'mistake' ||
+        currentAnalysis.classification === 'miss' ||
         currentAnalysis.classification === 'blunder') &&
       currentAnalysis.bestMoveUci &&
       currentAnalysis.bestMoveUci.length >= 4
@@ -141,7 +142,7 @@ export const BoardArea: React.FC<BoardAreaProps> = ({
       styles[lastMove.to] = {
         backgroundColor:
           clsColor &&
-          ['brilliant', 'great', 'blunder', 'mistake'].includes(currentAnalysis!.classification)
+          ['brilliant', 'great', 'blunder', 'mistake', 'miss'].includes(currentAnalysis!.classification)
             ? `${clsColor}66`
             : highlightTo,
       };

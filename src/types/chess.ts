@@ -9,6 +9,7 @@ export type Classification =
   | 'book'
   | 'inaccuracy'
   | 'mistake'
+  | 'miss'
   | 'blunder';
 
 export type BoardThemeId = 'green' | 'slate' | 'walnut' | 'charcoal';
@@ -137,6 +138,7 @@ export interface ClassificationCounts {
   book: number;
   inaccuracy: number;
   mistake: number;
+  miss: number;
   blunder: number;
 }
 
@@ -200,6 +202,7 @@ export const CLASSIFICATION_ORDER: Classification[] = [
   'book',
   'inaccuracy',
   'mistake',
+  'miss',
   'blunder',
 ];
 
@@ -210,7 +213,7 @@ export const CLASSIFICATION_META: Record<Classification, ClassificationMeta> = {
     symbol: '!!',
     color: '#1baca6',
     bgClass: 'bg-[#1baca6]',
-    description: 'A daring sacrifice that stays strong or wins.',
+    description: 'A good piece sacrifice that is best or nearly best.',
   },
   great: {
     id: 'great',
@@ -218,7 +221,7 @@ export const CLASSIFICATION_META: Record<Classification, ClassificationMeta> = {
     symbol: '!',
     color: '#5c8bb0',
     bgClass: 'bg-[#5c8bb0]',
-    description: 'The only move maintaining an advantage or saving the game.',
+    description: 'The one move that was critical to the outcome.',
   },
   best: {
     id: 'best',
@@ -234,7 +237,7 @@ export const CLASSIFICATION_META: Record<Classification, ClassificationMeta> = {
     symbol: '✓',
     color: '#96bc4b',
     bgClass: 'bg-[#96bc4b]',
-    description: 'Very nearly as strong as the best move.',
+    description: 'Loses no more than 2% winning chances.',
   },
   good: {
     id: 'good',
@@ -242,7 +245,7 @@ export const CLASSIFICATION_META: Record<Classification, ClassificationMeta> = {
     symbol: '•',
     color: '#96af8b',
     bgClass: 'bg-[#96af8b]',
-    description: 'Solid move with minimal evaluation drop.',
+    description: 'Loses 2% to 5% winning chances.',
   },
   book: {
     id: 'book',
@@ -268,12 +271,20 @@ export const CLASSIFICATION_META: Record<Classification, ClassificationMeta> = {
     bgClass: 'bg-[#ffa459]',
     description: 'Drops between 10% and 20% winning chances.',
   },
+  miss: {
+    id: 'miss',
+    label: 'Miss',
+    symbol: '✕',
+    color: '#ee6b55',
+    bgClass: 'bg-[#ee6b55]',
+    description: 'Failed to punish the opponent’s error or finish a forced mate.',
+  },
   blunder: {
     id: 'blunder',
     label: 'Blunder',
     symbol: '??',
     color: '#fa412d',
     bgClass: 'bg-[#fa412d]',
-    description: 'Drops over 20% winning chances or misses a forced mate.',
+    description: 'Loses more than 20% winning chances.',
   },
 };

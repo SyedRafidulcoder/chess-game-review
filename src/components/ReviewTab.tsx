@@ -53,7 +53,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
   const canRetry =
     !!currentAnalysis &&
     !!currentAnalysis.bestMoveUci &&
-    ['inaccuracy', 'mistake', 'blunder'].includes(currentAnalysis.classification);
+    ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(currentAnalysis.classification);
 
   const clsMeta = currentAnalysis
     ? CLASSIFICATION_META[currentAnalysis.classification]
@@ -127,7 +127,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
 
                 {currentAnalysis.bestMoveSan &&
                   currentAnalysis.bestMoveSan !== currentMove.san &&
-                  ['inaccuracy', 'mistake', 'blunder'].includes(currentAnalysis.classification) && (
+                  ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(currentAnalysis.classification) && (
                     <div className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-[#81b64c]/15 px-2 py-1 text-[11px] font-semibold text-[#a7d674] ring-1 ring-[#81b64c]/30">
                       <span>Best move:</span>
                       <span className="font-mono font-bold text-white">
@@ -272,35 +272,44 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
             const bCount = summary.black.counts[cls];
             const dimmed = wCount === 0 && bCount === 0;
 
+            const jump = (color: 'w' | 'b') => {
+              const plies = moves
+                .filter((m) => m.color === color && analyses.get(m.ply)?.classification === cls)
+                .map((m) => m.ply);
+              if (plies.length) onSelectPly(plies.find((p) => p > currentPly) ?? plies[0]);
+            };
+            const count = (color: 'w' | 'b', n: number) => (
+              <button
+                type="button"
+                disabled={!n}
+                onClick={() => jump(color)}
+                aria-label={`Show ${color === 'w' ? 'White' : 'Black'}'s ${cm.label} moves`}
+                className="rounded-md py-1.5 font-mono font-bold enabled:cursor-pointer enabled:hover:bg-white/10 enabled:active:bg-white/20"
+                style={{ color: n ? cm.color : '#8d8982' }}
+              >
+                {n}
+              </button>
+            );
+
             return (
               <div
                 key={cls}
-                className={`grid grid-cols-[1fr_auto_1fr] items-center py-1.5 text-xs ${
+                title={cm.description}
+                className={`grid grid-cols-[1fr_auto_1fr] items-center py-0.5 text-xs ${
                   dimmed ? 'opacity-45' : ''
                 }`}
               >
-                <span
-                  className="text-center font-mono font-bold"
-                  style={{ color: wCount > 0 ? cm.color : '#8d8982' }}
-                >
-                  {wCount}
-                </span>
-
+                {count('w', wCount)}
                 <div className="flex w-32 items-center justify-center gap-1.5">
-                  <ClassificationIcon classification={cls} size={15} />
+                  <ClassificationIcon classification={cls} size={18} />
                   <span className="text-[11px] font-medium text-[#d4d1ca]">{cm.label}</span>
                 </div>
-
-                <span
-                  className="text-center font-mono font-bold"
-                  style={{ color: bCount > 0 ? cm.color : '#8d8982' }}
-                >
-                  {bCount}
-                </span>
+                {count('b', bCount)}
               </div>
             );
           })}
         </div>
+        <p className="mt-2 text-center text-[11px] text-[#8d8982]">Tap a number to step through those moves.</p>
       </div>
     </div>
   );

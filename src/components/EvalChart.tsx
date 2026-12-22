@@ -51,6 +51,7 @@ const CustomDot: React.FC<CustomDotProps> = ({ cx, cy, payload, currentPly }) =>
   if (
     payload.classification === 'blunder' ||
     payload.classification === 'mistake' ||
+    payload.classification === 'miss' ||
     payload.classification === 'brilliant'
   ) {
     return (

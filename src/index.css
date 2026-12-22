@@ -95,3 +95,10 @@
     rgba(169, 0, 0, 0) 82%
   );
 }
+
+/* Bigger tap targets on tablets and phones */
+@media (pointer: coarse) {
+  main button {
+    min-height: 40px;
+  }
+}

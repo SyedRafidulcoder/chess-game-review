@@ -11,7 +11,7 @@ import type {
   ScoreValue,
 } from '../types/chess';
 import { isBookMove, matchOpening } from '../data/openings';
-import { PIECE_VALUES, getMaterialBalanceForColor, scoreToWinPct } from './chessHelpers';
+import { PIECE_VALUES, scoreToWinPct } from './chessHelpers';
 import { generateCoachCommentary } from './coach';
 
 /**
@@ -23,57 +23,51 @@ export function moveAccuracyFromWinLoss(winPctLoss: number): number {
   return Math.max(0, Math.min(100, raw));
 }
 
-/**
- * Checks whether `move` offers a real material sacrifice (hanging a piece or trading down materially
- * relative to the mover's balance immediately prior or via immediate opponent recapture).
- */
-function detectSacrifice(move: MoveRecord, evalAfterWhite: ScoreValue): boolean {
-  // Ignore pure pawn moves or king moves
-  if (move.piece === 'p' || move.piece === 'k') return false;
-  // Immediate checkmate isn't a sacrifice to analyze, it's just mate
-  if (move.isCheckmate) return false;
+/** Material the side to move can win by capturing on `square` (static exchange). */
+function exchangeGain(chess: Chess, square: string): number {
+  const captures = chess
+    .moves({ verbose: true })
+    .filter((m) => m.to === square && m.captured)
+    .sort((x, y) => (PIECE_VALUES[x.piece] || 10) - (PIECE_VALUES[y.piece] || 10));
+  if (!captures.length) return 0;
+  const m = captures[0];
+  chess.move(m);
+  const gain = (PIECE_VALUES[m.captured!] ?? 0) - exchangeGain(chess, square);
+  chess.undo();
+  return Math.max(0, gain);
+}
 
-  const movedValue = PIECE_VALUES[move.piece] ?? 0;
-  const capturedValue = move.captured ? PIECE_VALUES[move.captured] ?? 0 : 0;
-
-  // Did the player give up material immediately (e.g., Qxe5 where e5 is defended by pawn, or Bxf7+, Rxd7)?
-  const fenAfter = move.fenAfter;
+/** Most material each of `color`'s pieces (not pawns or king) can lose, by square. */
+function hangingPieces(fen: string, color: 'w' | 'b'): Map<string, number> {
+  const result = new Map<string, number>();
   try {
-    const chessAfter = new Chess(fenAfter);
-    const opponentMoves = chessAfter.moves({ verbose: true });
-    const recaptures = opponentMoves.filter((m) => m.to === move.to);
-
-    if (recaptures.length > 0) {
-      // Find cheapest attacker that can take the moved piece
-      let minAttackerVal = 99;
-      for (const r of recaptures) {
-        const val = r.piece === 'k' ? 10 : PIECE_VALUES[r.piece] ?? 9;
-        if (val < minAttackerVal) minAttackerVal = val;
-      }
-
-      // A true sacrifice: the piece moved onto an attacked square where we lose >= 2 points of material
-      // OR the piece is left completely hanging and worth >= 3
-      const netImmediateDrop = movedValue - capturedValue;
-      const isMaterialDrop =
-        netImmediateDrop >= 2 &&
-        (minAttackerVal <= movedValue || !chessAfter.isAttacked(move.to as never, move.color));
-
-      if (isMaterialDrop) {
-        const winPctAfter = scoreToWinPct(evalAfterWhite, move.color);
-        if (winPctAfter >= 45) return true;
-      }
+    const parts = fen.split(' ');
+    const opponent = color === 'w' ? 'b' : 'w';
+    if (parts[1] !== opponent) {
+      parts[1] = opponent;
+      parts[3] = '-';
     }
-
-    // Also check if another valuable piece was left hanging on a different square intentionally
-    const balBefore = getMaterialBalanceForColor(move.fenBefore, move.color);
-    const balAfter = getMaterialBalanceForColor(move.fenAfter, move.color);
-    if (balAfter <= balBefore - 2 && scoreToWinPct(evalAfterWhite, move.color) >= 50) {
-      return true;
+    const chess = new Chess(parts.join(' '));
+    for (const piece of chess.board().flat()) {
+      if (!piece || piece.color !== color || piece.type === 'p' || piece.type === 'k') continue;
+      const gain = exchangeGain(chess, piece.square);
+      if (gain > 0) result.set(piece.square, gain);
     }
   } catch {
-    return false;
+    // Flipping the turn is illegal when in check: treat as nothing hanging.
   }
+  return result;
+}
 
+/** A piece sacrifice: the move newly offers a piece for at least 2 points less than it gets. */
+function detectSacrifice(move: MoveRecord): boolean {
+  if (move.isCheckmate || move.promotion) return false;
+  const captured = move.captured ? PIECE_VALUES[move.captured] ?? 0 : 0;
+  const before = hangingPieces(move.fenBefore, move.color);
+  for (const [square, loss] of hangingPieces(move.fenAfter, move.color)) {
+    const isNew = square === move.to || !before.has(square);
+    if (isNew && loss - captured >= 2) return true;
+  }
   return false;
 }
 
@@ -104,7 +98,8 @@ export function classifyMove(
   evalBefore: PositionEval,
   evalAfter: PositionEval,
   sanHistoryUpToMove: string[],
-  isOpeningPhase: boolean
+  isOpeningPhase: boolean,
+  previous?: { move: MoveRecord; analysis: MoveAnalysis }
 ): MoveAnalysis {
   const color = move.color;
   const isMateDelivered = move.isCheckmate;
@@ -131,38 +126,52 @@ export function classifyMove(
 
   const bookEntry = isOpeningPhase ? isBookMove(sanHistoryUpToMove) : null;
   const isMissedMate = detectMissedMate(evalBefore.score, evalAfter.score, color);
-  const isSacrifice = detectSacrifice(move, evalAfter.score);
+  const isSacrifice = detectSacrifice(move);
+
+  // Chess.com "Expected Points" bands, with winning chances on a 0..100 scale.
+  const nearlyBest = isTopEngineMove || winPctLoss <= 2;
+  const second = evalBefore.lines[1] ? scoreToWinPct(evalBefore.lines[1].score, color) : null;
+  // 0 = losing, 1 = equal, 2 = winning
+  const outcome = (w: number) => (w >= 70 ? 2 : w > 30 ? 1 : 0);
+  const isRecapture = !!previous && !!move.captured && !!previous.move.captured && previous.move.to === move.to;
+  const onlyGoodMove =
+    second !== null &&
+    secondBestWinPctGap >= 10 &&
+    (outcome(winPctBefore) > outcome(second) || secondBestWinPctGap >= 20);
+  // Miss: the opponent slipped, and this move gives the chance back without making things
+  // much worse than before their error. A lost forced mate also counts if still not worse.
+  const gaveBackChance =
+    !!previous &&
+    previous.analysis.winPctLoss >= 10 &&
+    winPctBefore >= 60 &&
+    winPctAfter >= 100 - previous.analysis.winPctBefore - 10;
 
   let classification: Classification;
 
-  if (bookEntry && winPctLoss < 6 && !isMissedMate) {
+  if (isMateDelivered) {
+    classification = 'best';
+  } else if (bookEntry && winPctLoss <= 5 && !isMissedMate) {
     classification = 'book';
-  } else if (isMissedMate && !isMateDelivered) {
-    // Missing a forced mate is always a Blunder per requirements
-    classification = 'blunder';
   } else if (
     isSacrifice &&
-    winPctLoss < 5 &&
-    winPctAfter >= 48 &&
-    (isTopEngineMove || secondBestWinPctGap >= 5 || winPctAfter >= 70)
+    nearlyBest &&
+    winPctAfter >= 45 &&
+    (second === null || second < 95) // not already completely winning without it
   ) {
     classification = 'brilliant';
-  } else if (
-    isTopEngineMove &&
-    secondBestWinPctGap >= 11 &&
-    winPctBefore >= 20 &&
-    winPctAfter >= 40
-  ) {
+  } else if (isTopEngineMove && onlyGoodMove && !isRecapture) {
     classification = 'great';
-  } else if (isTopEngineMove || winPctLoss < 0.8) {
+  } else if (isTopEngineMove || winPctLoss <= 0.2) {
     classification = 'best';
-  } else if (winPctLoss < 2.2) {
+  } else if ((isMissedMate && winPctAfter >= 50) || (winPctLoss > 10 && gaveBackChance)) {
+    classification = 'miss';
+  } else if (winPctLoss <= 2) {
     classification = 'excellent';
-  } else if (winPctLoss < 5) {
+  } else if (winPctLoss <= 5) {
     classification = 'good';
-  } else if (winPctLoss < 10) {
+  } else if (winPctLoss <= 10) {
     classification = 'inaccuracy';
-  } else if (winPctLoss < 20) {
+  } else if (winPctLoss <= 20) {
     classification = 'mistake';
   } else {
     classification = 'blunder';
@@ -224,6 +233,7 @@ function emptyCounts(): ClassificationCounts {
     book: 0,
     inaccuracy: 0,
     mistake: 0,
+    miss: 0,
     blunder: 0,
   };
 }

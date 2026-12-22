@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen } from 'lucide-react';
-import type { MoveAnalysis, MoveRecord, ReviewSummary } from '../types/chess';
+import { CLASSIFICATION_META, CLASSIFICATION_ORDER, type Classification, type MoveAnalysis, type MoveRecord, type ReviewSummary } from '../types/chess';
 import { formatScore } from '../utils/chessHelpers';
 import { ClassificationIcon } from './ClassificationIcon';
 
@@ -25,6 +25,10 @@ export const MovesTab: React.FC<MovesTabProps> = ({
     activeRowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [currentPly]);
 
+  const [filter, setFilter] = useState<Classification | null>(null);
+  const present = CLASSIFICATION_ORDER.filter((c) => [...analyses.values()].some((a) => a.classification === c));
+  const active = filter && present.includes(filter) ? filter : null;
+
   // Pair moves into full-move rows
   const rows: Array<{ moveNumber: number; white?: MoveRecord; black?: MoveRecord }> = [];
   for (const move of moves) {
@@ -46,7 +50,7 @@ export const MovesTab: React.FC<MovesTabProps> = ({
       <button
         ref={isActive ? activeRowRef : null}
         onClick={() => onSelectPly(move.ply)}
-        className={`flex flex-1 items-center justify-between gap-1.5 rounded-md px-2 py-1.5 text-left transition cursor-pointer ${
+        className={`${active && analysis?.classification !== active ? 'opacity-25' : ''} flex flex-1 items-center justify-between gap-1.5 rounded-md px-2 py-1.5 text-left transition cursor-pointer ${
           isActive
             ? 'bg-[#46433e] text-white ring-1 ring-[#81b64c]/60'
             : 'text-[#dedbd4] hover:bg-[#35332f]'
@@ -90,6 +94,25 @@ export const MovesTab: React.FC<MovesTabProps> = ({
           </div>
         </div>
       )}
+
+      <div className="flex flex-wrap gap-1.5">
+        {present.map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-pressed={active === c}
+            onClick={() => {
+              setFilter(active === c ? null : c);
+              const first = [...analyses.values()].find((a) => a.classification === c);
+              if (active !== c && first) onSelectPly(first.ply);
+            }}
+            className={`flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer ${active === c ? 'bg-[#46433e] ring-1 ring-white/40' : 'bg-[#302e2b]'}`}
+          >
+            <ClassificationIcon classification={c} size={14} />
+            {CLASSIFICATION_META[c].label}
+          </button>
+        ))}
+      </div>
 
       {rows.length === 0 ? (
         <div className="flex h-32 items-center justify-center rounded-lg bg-[#302e2b] text-xs text-[#8d8982]">
