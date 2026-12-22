@@ -1,5 +1,5 @@
 import React from 'react';
-import { Cpu, Eye, Play, RefreshCw, Square } from 'lucide-react';
+import { Cpu, Play, RefreshCw, Square } from 'lucide-react';
 import type { EngineLine, EngineTelemetry } from '../types/chess';
 import { formatNodes, formatNps, formatScore } from '../utils/chessHelpers';
 
@@ -9,8 +9,6 @@ interface EngineTabProps {
   onChangeDepth: (depth: number) => void;
   onReanalyze: () => void;
   onStop: () => void;
-  showTop3Arrows: boolean;
-  onToggleTop3Arrows: () => void;
   lines: EngineLine[];
   onHoverLineMove: (line: EngineLine | null, moveIndex: number | null) => void;
   fen: string;
@@ -22,8 +20,6 @@ export const EngineTab: React.FC<EngineTabProps> = ({
   onChangeDepth,
   onReanalyze,
   onStop,
-  showTop3Arrows,
-  onToggleTop3Arrows,
   lines,
   onHoverLineMove,
   fen,
@@ -148,32 +144,6 @@ export const EngineTab: React.FC<EngineTabProps> = ({
           </div>
         </div>
 
-        {/* Top 3 arrows toggle */}
-        <button
-          onClick={onToggleTop3Arrows}
-          className={`mt-3 flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold transition cursor-pointer ${
-            showTop3Arrows
-              ? 'bg-[#81b64c]/20 text-[#a7d674] ring-1 ring-[#81b64c]/40'
-              : 'bg-[#22201d] text-[#c9c6be] hover:bg-[#2a2824]'
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <Eye className="h-3.5 w-3.5" />
-            Show Top 3 Engine Arrows
-          </span>
-          <span
-            className={`h-4 w-7 rounded-full p-0.5 transition ${
-              showTop3Arrows ? 'bg-[#81b64c]' : 'bg-[#46433e]'
-            }`}
-          >
-            <span
-              className={`block h-3 w-3 rounded-full bg-white transition-transform ${
-                showTop3Arrows ? 'translate-x-3' : 'translate-x-0'
-              }`}
-            />
-          </span>
-        </button>
-
         {telemetry.errorMessage && (
           <div className="mt-2.5 rounded-lg bg-[#fa412d]/15 px-3 py-2 text-xs text-[#ff8a7a] ring-1 ring-[#fa412d]/30">
             {telemetry.errorMessage}
@@ -196,7 +166,7 @@ export const EngineTab: React.FC<EngineTabProps> = ({
           </div>
         ) : (
           <div className="flex flex-col gap-1.5">
-            {lines.slice(0, 3).map((line, lineIdx) => {
+            {lines.map((line, lineIdx) => {
               const scoreText = formatScore(line.score);
               const isWhiteBetter =
                 line.score.mate !== null ? line.score.mate > 0 : (line.score.cp ?? 0) >= 0;

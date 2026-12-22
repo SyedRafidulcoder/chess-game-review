@@ -1,3 +1,5 @@
+import { loadSettings, saveSettings, type Settings } from './utils/settings';
+import { SettingsPage } from './components/SettingsPage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import {
@@ -13,7 +15,6 @@ import {
 import { SAMPLE_GAMES } from './data/sampleGames';
 import {
   CLASSIFICATION_META,
-  type BoardThemeId,
   type EngineLine,
   type EngineTelemetry,
   type GameMeta,
@@ -112,9 +113,14 @@ export function App() {
   // UI state
   const [activeTab, setActiveTab] = useState<SidebarTab>('review');
   const [flipped, setFlipped] = useState(false);
-  const [themeId, setThemeId] = useState<BoardThemeId>('green');
-  const [muted, setMuted] = useState(false);
-  const [showTop3Arrows, setShowTop3Arrows] = useState(false);
+  const [settings, setSettings] = useState(loadSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { themeId, arrows: showTop3Arrows, lines, engines, hashMb } = settings;
+  const updateSettings = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
+  useEffect(() => {
+    saveSettings(settings);
+    setSoundMuted(settings.muted);
+  }, [settings]);
   const [isPlaying, setIsPlaying] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
 
@@ -168,6 +174,8 @@ export function App() {
     ) => {
       const runId = ++analysisRunIdRef.current;
       const engine = ensureEngine();
+      const perf = loadSettings();
+      engine.configure(perf.engines, perf.hashMb, perf.lines);
 
       setEvaluations(new Map());
       setAnalyses(new Map());
@@ -258,6 +266,14 @@ export function App() {
     },
     [ensureEngine]
   );
+
+  const perfKey = `${lines}/${engines}/${hashMb}`;
+  const appliedPerf = useRef(perfKey);
+  useEffect(() => {
+    if (settingsOpen || appliedPerf.current === perfKey) return;
+    appliedPerf.current = perfKey;
+    runFullGameAnalysis(fens, moves, targetDepth);
+  }, [settingsOpen, perfKey, fens, moves, targetDepth, runFullGameAnalysis]);
 
   // Auto-analyze initial sample game on mount
   useEffect(() => {
@@ -494,15 +510,6 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [currentPly, moves.length, goToPly, importOpen, isRetrying]);
 
-  // Mute toggle sync
-  const handleToggleMute = useCallback(() => {
-    setMuted((prev) => {
-      const next = !prev;
-      setSoundMuted(next);
-      return next;
-    });
-  }, []);
-
   // Derived active state
   const currentMove = currentPly > 0 ? moves[currentPly - 1] ?? null : null;
   const currentAnalysis = currentPly > 0 ? analyses.get(currentPly) ?? null : null;
@@ -661,6 +668,9 @@ export function App() {
   return (
     <div className="min-h-screen bg-[#1e1e1e] text-[#eae8e3] flex flex-col">
       {/* Top App Bar */}
+      {settingsOpen && (
+        <SettingsPage settings={settings} onChange={updateSettings} onClose={() => setSettingsOpen(false)} />
+      )}
       <header className="sticky top-0 z-30 border-b border-white/8 bg-[#22201d]/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-4 px-4 py-2.5">
           <div className="flex items-center gap-3 min-w-0">
@@ -744,6 +754,13 @@ export function App() {
             )}
 
             <button
+              onClick={() => setSettingsOpen(true)}
+              className="rounded-lg bg-[#3a3835] px-3 py-1.5 text-xs font-bold cursor-pointer"
+            >
+              Settings
+            </button>
+
+            <button
               onClick={() => setImportOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#81b64c] px-3.5 py-1.5 text-xs font-bold text-[#141d0b] shadow-sm transition hover:bg-[#93c95c] cursor-pointer"
             >
@@ -805,7 +822,7 @@ export function App() {
                   flipped={flipped}
                   themeId={themeId}
                   showTop3Arrows={showTop3Arrows}
-                  activeEngineLines={activeEngineLines}
+                  activeEngineLines={activeEngineLines.slice(0, lines)}
                   hoveredPreviewArrow={hoveredPreviewArrow}
                   isRetrying={isRetrying}
                   retryFeedback={retryFeedback}
@@ -843,12 +860,6 @@ export function App() {
                 goToPly(moves.length, true);
               }}
               onFlip={() => setFlipped((f) => !f)}
-              muted={muted}
-              onToggleMute={handleToggleMute}
-              showTop3Arrows={showTop3Arrows}
-              onToggleTop3Arrows={() => setShowTop3Arrows((s) => !s)}
-              themeId={themeId}
-              onChangeTheme={setThemeId}
             />
 
             {currentAnalysis && currentMove && !isRetrying && (
@@ -977,9 +988,7 @@ export function App() {
                 onChangeDepth={handleChangeDepth}
                 onReanalyze={handleReanalyze}
                 onStop={handleStopAnalysis}
-                showTop3Arrows={showTop3Arrows}
-                onToggleTop3Arrows={() => setShowTop3Arrows((s) => !s)}
-                lines={activeEngineLines}
+                lines={(activeEngineLines).slice(0, lines)}
                 onHoverLineMove={handleHoverLineMove}
                 fen={baseFen}
               />

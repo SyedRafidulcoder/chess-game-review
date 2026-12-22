@@ -7,14 +7,6 @@ export interface PoolStats {
   nps: number;
 }
 
-/** One single-threaded engine per spare CPU core, leaving one core for the UI. */
-function defaultPoolSize(): number {
-  const cores = navigator.hardwareConcurrency || 4;
-  const memoryGb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
-  const cap = memoryGb <= 2 ? 2 : memoryGb <= 4 ? 4 : 8;
-  return Math.max(1, Math.min(cap, cores - 1));
-}
-
 /** Searches many positions at once, one per worker. */
 export class EnginePool {
   private engines: StockfishEngine[] = [];
@@ -22,13 +14,25 @@ export class EnginePool {
   private generation = 0;
   private onName?: (name: string) => void;
 
+  private cache = new Map<string, PositionEval>();
+  private size = 1;
+  private hashMb = 32;
+  private lines = 3;
+
+  public configure(size: number, hashMb: number, lines: number) {
+    if (size !== this.size || hashMb !== this.hashMb) this.terminate();
+    this.size = size;
+    this.hashMb = hashMb;
+    this.lines = Math.max(2, lines); // move classification compares the top two
+  }
+
   constructor(onName?: (name: string) => void) {
     this.onName = onName;
   }
 
   public init(): Promise<void> {
     if (!this.starting) {
-      const all = Array.from({ length: defaultPoolSize() }, () => new StockfishEngine());
+      const all = Array.from({ length: this.size }, () => new StockfishEngine(this.hashMb));
       this.engines = all;
       this.starting = Promise.allSettled(all.map((e) => e.init())).then((results) => {
         const alive = all.filter((_, i) => results[i].status === 'fulfilled');
@@ -63,6 +67,17 @@ export class EnginePool {
     let lastEmit = 0;
     let next = 0;
 
+    // Positions already searched at this depth are answered instantly.
+    const multiPv = this.lines;
+    const todo = jobs.filter((job) => {
+      const hit = this.cache.get(`${depth} ${job.fen}`);
+      if (hit && hit.lines.length >= multiPv) onResult(job.index, hit);
+      return !hit || hit.lines.length < multiPv;
+    });
+    // Neighbouring positions go to one engine, last first, so its hash gets reused.
+    const chunks: (typeof jobs)[] = [];
+    for (let i = 0; i < todo.length; i += 6) chunks.push(todo.slice(i, i + 6).reverse());
+
     const emit = (force = false) => {
       const now = performance.now();
       if (!force && now - lastEmit < 250) return;
@@ -77,21 +92,26 @@ export class EnginePool {
 
     await Promise.all(
       this.engines.map(async (engine, slot) => {
-        while (run === this.generation && next < jobs.length) {
-          const job = jobs[next++];
+        let chunk: typeof jobs = [];
+        while (run === this.generation && (chunk.length || next < chunks.length)) {
+          if (!chunk.length) chunk = [...chunks[next++]];
+          const job = chunk.shift()!;
           const result = await engine.analyzePosition(job.fen, depth, (progress) => {
             if (run !== this.generation) return;
             live[slot] = progress;
             emit();
-          });
+          }, { multiPv });
           if (run !== this.generation) return;
+          if (this.cache.size > 4000) this.cache.clear();
+          this.cache.set(`${depth} ${job.fen}`, result);
           finishedNodes += result.nodes;
           live[slot] = { depth: result.depth, nodes: 0, nps: 0 };
           onResult(job.index, result);
-          emit(next >= jobs.length);
+          emit();
         }
       })
     );
+    if (run === this.generation) emit(true);
   }
 
   public async stopSearch(): Promise<void> {

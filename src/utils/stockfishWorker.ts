@@ -86,7 +86,10 @@ export class StockfishEngine {
   private multiPv = 3;
   private onInitStatus?: (name: string) => void;
 
-  constructor(onInitStatus?: (name: string) => void) {
+  private hashMb: number;
+
+  constructor(hashMb = 32, onInitStatus?: (name: string) => void) {
+    this.hashMb = hashMb;
     this.onInitStatus = onInitStatus;
   }
 
@@ -121,7 +124,7 @@ export class StockfishEngine {
 
           if (msg === 'uciok' && !uciOk) {
             uciOk = true;
-            worker.postMessage('setoption name Hash value 16');
+            worker.postMessage(`setoption name Hash value ${this.hashMb}`);
             worker.postMessage(`setoption name MultiPV value ${this.multiPv}`);
             worker.postMessage('isready');
             return;
