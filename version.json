@@ -1,12 +1,12 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "apkVersion": "1.1",
   "apkVersionCode": 2,
-  "buildTime": "2026-12-22T17:51:58.333Z",
+  "buildTime": "2026-12-22T17:54:34.432Z",
   "htmlUrl": "https://raw.githubusercontent.com/SyedRafidulcoder/chess-game-review/main/chess-review.html",
   "htmlDownloadUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/chess-review.html",
-  "htmlSha256": "ada4d9776f5a855034c0a90fe357a88881558cb7655685ba559fefe4a62374e8",
-  "htmlSize": 3378132,
+  "htmlSha256": "0fb4c82b383cd0381fd3b538680ec91f5b93b8486554999587f166f7d9fa751d",
+  "htmlSize": 3379982,
   "apkUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/ChessReview.apk",
-  "notes": "Optional cloud Stockfish (Lichess)."
+  "notes": "Choose cloud Stockfish services."
 }

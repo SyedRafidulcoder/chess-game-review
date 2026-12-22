@@ -1,8 +1,8 @@
 import type { BoardThemeId } from '../types/chess';
 
 export const CORES = navigator.hardwareConcurrency || 4;
-export interface Settings { themeId: BoardThemeId; muted: boolean; arrows: boolean; lines: number; engines: number; hashMb: number; cloud: boolean }
-const DEFAULTS: Settings = { themeId: 'green', muted: false, arrows: false, lines: 3, engines: Math.max(1, Math.min(8, CORES - 1)), hashMb: 32, cloud: false };
+export interface Settings { themeId: BoardThemeId; muted: boolean; arrows: boolean; lines: number; engines: number; hashMb: number; sources: string[] }
+const DEFAULTS: Settings = { themeId: 'green', muted: false, arrows: false, lines: 3, engines: Math.max(1, Math.min(8, CORES - 1)), hashMb: 32, sources: [] };
 const KEY = 'chess-review-settings';
 
 export function loadSettings(): Settings {

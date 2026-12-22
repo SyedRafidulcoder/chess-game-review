@@ -1,5 +1,5 @@
 import type { PositionEval } from '../types/chess';
-import { cloudEval } from './cloudEval';
+import { PROVIDERS } from './cloudEval';
 import { StockfishEngine } from './stockfishWorker';
 
 export interface PoolStats {
@@ -19,12 +19,14 @@ export class EnginePool {
   private size = 1;
   private hashMb = 32;
   private lines = 3;
-  public cloud = false;
+  public sources: string[] = [];
+  private shown = 3;
 
   public configure(size: number, hashMb: number, lines: number) {
     if (size !== this.size || hashMb !== this.hashMb) this.terminate();
     this.size = size;
     this.hashMb = hashMb;
+    this.shown = lines;
     this.lines = Math.max(2, lines); // move classification compares the top two
   }
 
@@ -71,27 +73,34 @@ export class EnginePool {
 
     // Positions already searched at this depth are answered instantly.
     const multiPv = this.lines;
+    // With one line shown, a one-line cloud answer is enough.
+    const need = this.shown === 1 && this.sources.length ? 1 : multiPv;
     let todo = jobs.filter((job) => {
       const hit = this.cache.get(`${depth} ${job.fen}`);
-      if (hit && hit.lines.length >= multiPv) onResult(job.index, hit);
-      return !hit || hit.lines.length < multiPv;
+      if (hit && hit.lines.length >= need) onResult(job.index, hit);
+      return !hit || hit.lines.length < need;
     });
-    // Ask the cloud one position at a time. Stop after 3 misses in a row (the game has left
-    // well-known positions) or on any error, such as a rate limit or being offline.
-    if (this.cloud) {
+    // Ask the chosen services, one position at a time. A service is dropped for this run
+    // after an error or 3 misses in a row.
+    const usable = PROVIDERS.filter(
+      (p) => this.sources.includes(p.id) && depth <= p.maxDepth && p.maxLines >= need
+    );
+    if (usable.length) {
+      const misses = new Map<string, number>();
       const local: typeof todo = [];
-      let misses = 0;
       for (const job of todo) {
         let hit: PositionEval | null = null;
-        if (misses < 3) {
+        for (const p of usable) {
+          if ((misses.get(p.id) ?? 0) >= 3) continue;
           try {
-            hit = await cloudEval(job.fen, depth, multiPv);
-            misses = hit ? 0 : misses + 1;
+            hit = await p.run(job.fen, depth, need);
+            misses.set(p.id, hit ? 0 : (misses.get(p.id) ?? 0) + 1);
           } catch {
-            misses = 3;
+            misses.set(p.id, 3);
           }
+          if (run !== this.generation) return;
+          if (hit) break;
         }
-        if (run !== this.generation) return;
         if (hit) {
           this.cache.set(`${depth} ${job.fen}`, hit);
           onResult(job.index, hit);

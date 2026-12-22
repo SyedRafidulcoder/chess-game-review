@@ -1,3 +1,4 @@
+import { PROVIDERS } from '../utils/cloudEval';
 import { BOARD_THEMES, type BoardThemeId } from '../types/chess';
 import { CORES, type Settings } from '../utils/settings';
 
@@ -36,8 +37,15 @@ export function SettingsPage({ settings: s, onChange, onClose }: Props) {
         {toggle('Sound', !s.muted, (v) => onChange({ muted: !v }))}
         {toggle('Engine arrows (up to 3)', s.arrows, (v) => onChange({ arrows: v }))}
         <h3 className="font-bold">Engine</h3>
-        {toggle('Cloud Stockfish (Lichess)', s.cloud, (v) => onChange({ cloud: v }))}
-        <p className="text-xs text-[#a5a29b]">Sends positions to lichess.org. It is used when Lichess has a stored analysis at your depth or deeper; your device calculates the rest.</p>
+        <h4 className="text-sm font-bold">Cloud Stockfish</h4>
+        {PROVIDERS.map((p) => (
+          <div key={p.id}>
+            {toggle(p.label, s.sources.includes(p.id), (v) =>
+              onChange({ sources: v ? [...s.sources, p.id] : s.sources.filter((x) => x !== p.id) })
+            )}
+          </div>
+        ))}
+        <p className="text-xs text-[#a5a29b]">Positions are sent to the services you turn on. One-line services are used only when “Engine lines shown” is 1. Your device calculates anything they can't answer at your depth.</p>
         {num('Engine lines shown', 'lines', [1, 2, 3, 4, 5])}
         {num(`CPU cores to use (this device has ${CORES})`, 'engines', Array.from({ length: CORES }, (_, i) => i + 1))}
         {num('Memory per core', 'hashMb', [16, 32, 64, 128, 256], ' MB')}
