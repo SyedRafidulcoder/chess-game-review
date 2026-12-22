@@ -1,4 +1,5 @@
 import type { PositionEval } from '../types/chess';
+import { cloudEval } from './cloudEval';
 import { StockfishEngine } from './stockfishWorker';
 
 export interface PoolStats {
@@ -18,6 +19,7 @@ export class EnginePool {
   private size = 1;
   private hashMb = 32;
   private lines = 3;
+  public cloud = false;
 
   public configure(size: number, hashMb: number, lines: number) {
     if (size !== this.size || hashMb !== this.hashMb) this.terminate();
@@ -69,11 +71,35 @@ export class EnginePool {
 
     // Positions already searched at this depth are answered instantly.
     const multiPv = this.lines;
-    const todo = jobs.filter((job) => {
+    let todo = jobs.filter((job) => {
       const hit = this.cache.get(`${depth} ${job.fen}`);
       if (hit && hit.lines.length >= multiPv) onResult(job.index, hit);
       return !hit || hit.lines.length < multiPv;
     });
+    // Ask the cloud one position at a time. Stop after 3 misses in a row (the game has left
+    // well-known positions) or on any error, such as a rate limit or being offline.
+    if (this.cloud) {
+      const local: typeof todo = [];
+      let misses = 0;
+      for (const job of todo) {
+        let hit: PositionEval | null = null;
+        if (misses < 3) {
+          try {
+            hit = await cloudEval(job.fen, depth, multiPv);
+            misses = hit ? 0 : misses + 1;
+          } catch {
+            misses = 3;
+          }
+        }
+        if (run !== this.generation) return;
+        if (hit) {
+          this.cache.set(`${depth} ${job.fen}`, hit);
+          onResult(job.index, hit);
+        } else local.push(job);
+      }
+      todo = local;
+    }
+
     // Neighbouring positions go to one engine, last first, so its hash gets reused.
     const chunks: (typeof jobs)[] = [];
     for (let i = 0; i < todo.length; i += 6) chunks.push(todo.slice(i, i + 6).reverse());

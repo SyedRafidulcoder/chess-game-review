@@ -115,7 +115,7 @@ export function App() {
   const [flipped, setFlipped] = useState(false);
   const [settings, setSettings] = useState(loadSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { themeId, arrows: showTop3Arrows, lines, engines, hashMb } = settings;
+  const { themeId, arrows: showTop3Arrows, lines, engines, hashMb, cloud } = settings;
   const updateSettings = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
   useEffect(() => {
     saveSettings(settings);
@@ -176,6 +176,7 @@ export function App() {
       const engine = ensureEngine();
       const perf = loadSettings();
       engine.configure(perf.engines, perf.hashMb, perf.lines);
+      engine.cloud = perf.cloud;
 
       setEvaluations(new Map());
       setAnalyses(new Map());
@@ -267,7 +268,7 @@ export function App() {
     [ensureEngine]
   );
 
-  const perfKey = `${lines}/${engines}/${hashMb}`;
+  const perfKey = `${lines}/${engines}/${hashMb}/${cloud}`;
   const appliedPerf = useRef(perfKey);
   useEffect(() => {
     if (settingsOpen || appliedPerf.current === perfKey) return;

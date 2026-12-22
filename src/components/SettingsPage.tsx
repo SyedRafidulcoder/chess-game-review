@@ -36,6 +36,8 @@ export function SettingsPage({ settings: s, onChange, onClose }: Props) {
         {toggle('Sound', !s.muted, (v) => onChange({ muted: !v }))}
         {toggle('Engine arrows (up to 3)', s.arrows, (v) => onChange({ arrows: v }))}
         <h3 className="font-bold">Engine</h3>
+        {toggle('Cloud Stockfish (Lichess)', s.cloud, (v) => onChange({ cloud: v }))}
+        <p className="text-xs text-[#a5a29b]">Sends positions to lichess.org. It is used when Lichess has a stored analysis at your depth or deeper; your device calculates the rest.</p>
         {num('Engine lines shown', 'lines', [1, 2, 3, 4, 5])}
         {num(`CPU cores to use (this device has ${CORES})`, 'engines', Array.from({ length: CORES }, (_, i) => i + 1))}
         {num('Memory per core', 'hashMb', [16, 32, 64, 128, 256], ' MB')}
