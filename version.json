@@ -1,12 +1,12 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "apkVersion": "1.1",
   "apkVersionCode": 2,
-  "buildTime": "2026-12-22T15:03:13.066Z",
+  "buildTime": "2026-12-22T16:42:14.921Z",
   "htmlUrl": "https://raw.githubusercontent.com/SyedRafidulcoder/chess-game-review/main/chess-review.html",
   "htmlDownloadUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/chess-review.html",
-  "htmlSha256": "2ad214737b1269cf3252313fbfb3dacb7f6e0aa69741cbf7de011dc8ee31ceac",
-  "htmlSize": 3374820,
+  "htmlSha256": "a494640efef3e4b860f9fcad95d948e37257efc395d4654e38672a5d1cef006b",
+  "htmlSize": 3376267,
   "apkUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/ChessReview.apk",
-  "notes": "Automatic update checker and OTA self-updater."
+  "notes": "Faster analysis: parallel Stockfish engines on multiple CPU cores."
 }

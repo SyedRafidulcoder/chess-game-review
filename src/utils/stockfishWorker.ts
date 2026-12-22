@@ -5,7 +5,6 @@ export interface SearchProgress {
   depth: number;
   nodes: number;
   nps: number;
-  lines: EngineLine[];
 }
 
 interface PendingSearch {
@@ -122,7 +121,7 @@ export class StockfishEngine {
 
           if (msg === 'uciok' && !uciOk) {
             uciOk = true;
-            worker.postMessage('setoption name Hash value 32');
+            worker.postMessage('setoption name Hash value 16');
             worker.postMessage(`setoption name MultiPV value ${this.multiPv}`);
             worker.postMessage('isready');
             return;
@@ -171,27 +170,21 @@ export class StockfishEngine {
         if (parsed.nps > 0) p.lastNps = parsed.nps;
 
         const existing = p.lines.get(parsed.multipv);
-        // Only overwrite if deeper or same depth
+        // Only overwrite if deeper or same depth. SAN is built once, at bestmove.
         if (!existing || parsed.depth >= existing.depth) {
           p.lines.set(parsed.multipv, {
             multipv: parsed.multipv,
             depth: parsed.depth,
             score: parsed.score,
             pv: parsed.pv,
-            pvSan: uciLineToSan(p.fen, parsed.pv, 10),
+            pvSan: [],
             nodes: parsed.nodes,
             nps: parsed.nps,
           });
         }
 
-        if (p.onProgress && !p.aborted) {
-          const sortedLines = Array.from(p.lines.values()).sort((a, b) => a.multipv - b.multipv);
-          p.onProgress({
-            depth: p.lastDepth,
-            nodes: p.lastNodes,
-            nps: p.lastNps,
-            lines: sortedLines,
-          });
+        if (!p.aborted) {
+          p.onProgress?.({ depth: p.lastDepth, nodes: p.lastNodes, nps: p.lastNps });
         }
       }
       return;
@@ -206,6 +199,7 @@ export class StockfishEngine {
       const sortedLines = Array.from(p.lines.values())
         .sort((a, b) => a.multipv - b.multipv)
         .slice(0, this.multiPv);
+      for (const line of sortedLines) line.pvSan = uciLineToSan(p.fen, line.pv, 10);
 
       const topLine = sortedLines[0];
       const score: ScoreValue = topLine ? topLine.score : { cp: 0, mate: null };
@@ -287,7 +281,7 @@ export class StockfishEngine {
       };
       this.worker.postMessage('stop');
       // Safety fallback in case worker doesn't emit bestmove immediately
-      window.setTimeout(() => resolve(), 600);
+      window.setTimeout(() => resolve(), 5000);
     });
   }
 

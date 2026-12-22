@@ -27,7 +27,7 @@ import {
   parseGameInput,
 } from './utils/chessHelpers';
 import { buildReviewSummary, classifyMove } from './utils/classifier';
-import { StockfishEngine } from './utils/stockfishWorker';
+import { EnginePool } from './utils/enginePool';
 import { playChessSound, setSoundMuted } from './utils/audio';
 import {
   applyNativeUpdateAndReload,
@@ -137,13 +137,13 @@ export function App() {
   const [hoveredPreviewScore, setHoveredPreviewScore] = useState<PositionEval['score'] | null>(null);
 
   // Refs for cancellable analysis pipeline
-  const engineRef = useRef<StockfishEngine | null>(null);
+  const engineRef = useRef<EnginePool | null>(null);
   const analysisRunIdRef = useRef(0);
   const userInteractedAudioRef = useRef(false);
 
   const ensureEngine = useCallback(() => {
     if (!engineRef.current) {
-      engineRef.current = new StockfishEngine((name) => {
+      engineRef.current = new EnginePool((name) => {
         setTelemetry((prev) => ({ ...prev, engineName: name }));
       });
     }
@@ -191,69 +191,52 @@ export function App() {
         const analysisMap = new Map<number, MoveAnalysis>();
         const sanHistory: string[] = [];
         let stillInOpening = targetMoves.length > 0 && !targetMoves[0].fenBefore.includes(' b ');
+        let nextPly = 0; // moves are classified strictly in order
 
-        for (let ply = 0; ply < targetFens.length; ply++) {
+        const addEval = (index: number, result: PositionEval) => {
           if (analysisRunIdRef.current !== runId) return;
-          const fen = targetFens[ply];
-
-          setTelemetry((prev) => ({
-            ...prev,
-            status: 'analyzing',
-            currentPly: ply + 1,
-            totalPlies: targetFens.length,
-            targetDepth: depth,
-          }));
-
-          const terminal = createTerminalEval(fen);
-          let posEval: PositionEval;
-
-          if (terminal) {
-            posEval = terminal;
-          } else {
-            posEval = await engine.analyzePosition(
-              fen,
-              depth,
-              (prog) => {
-                if (analysisRunIdRef.current !== runId) return;
-                setTelemetry((prev) => ({
-                  ...prev,
-                  depth: prog.depth,
-                  nodes: prog.nodes,
-                  nps: prog.nps,
-                }));
-              },
-              { multiPv: 3 }
-            );
-          }
-
-          if (analysisRunIdRef.current !== runId) return;
-
-          evalMap.set(ply, posEval);
+          evalMap.set(index, result);
           setEvaluations(new Map(evalMap));
+          setTelemetry((prev) => ({ ...prev, status: 'analyzing', currentPly: evalMap.size }));
 
-          if (ply > 0) {
+          let classified = false;
+          for (; evalMap.has(nextPly); nextPly++) {
+            const ply = nextPly;
             const move = targetMoves[ply - 1];
-            const prevEval = evalMap.get(ply - 1);
-            if (move && prevEval) {
-              sanHistory.push(move.san);
-              const analyzed = classifyMove(
-                move,
-                prevEval,
-                posEval,
-                [...sanHistory],
-                stillInOpening,
-                ply > 1 && analysisMap.has(ply - 1)
-                  ? { move: targetMoves[ply - 2], analysis: analysisMap.get(ply - 1)! }
-                  : undefined
-              );
-              if (analyzed.classification !== 'book') {
-                stillInOpening = false;
-              }
-              analysisMap.set(move.ply, analyzed);
-              setAnalyses(new Map(analysisMap));
+            if (!move) continue;
+            sanHistory.push(move.san);
+            const analyzed = classifyMove(
+              move,
+              evalMap.get(ply - 1)!,
+              evalMap.get(ply)!,
+              [...sanHistory],
+              stillInOpening,
+              ply > 1 && analysisMap.has(ply - 1)
+                ? { move: targetMoves[ply - 2], analysis: analysisMap.get(ply - 1)! }
+                : undefined
+            );
+            if (analyzed.classification !== 'book') {
+              stillInOpening = false;
             }
+            analysisMap.set(move.ply, analyzed);
+            classified = true;
           }
-        }
+          if (classified) setAnalyses(new Map(analysisMap));
+        };
+
+        setTelemetry((prev) => ({ ...prev, status: 'analyzing' }));
+
+        const jobs: { index: number; fen: string }[] = [];
+        targetFens.forEach((fen, index) => {
+          const terminal = createTerminalEval(fen);
+          if (terminal) addEval(index, terminal);
+          else jobs.push({ index, fen });
+        });
+
+        await engine.analyzeAll(jobs, depth, addEval, (stats) => {
+          if (analysisRunIdRef.current !== runId) return;
+          setTelemetry((prev) => ({ ...prev, ...stats }));
+        });
 
         if (analysisRunIdRef.current === runId) {
           setTelemetry((prev) => ({
