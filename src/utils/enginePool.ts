@@ -1,4 +1,5 @@
 import type { PositionEval } from '../types/chess';
+import { load, save } from './library';
 import { PROVIDERS } from './cloudEval';
 import { StockfishEngine } from './stockfishWorker';
 
@@ -15,7 +16,25 @@ export class EnginePool {
   private generation = 0;
   private onName?: (name: string) => void;
 
-  private cache = new Map<string, PositionEval>();
+  private cache = new Map<string, PositionEval>(load<[string, PositionEval][]>('evals', []));
+  public stats: Record<string, number> = {};
+
+  private persist() {
+    save('evals', [...this.cache].slice(-1500));
+  }
+
+  private count(source: string) {
+    this.stats[source] = (this.stats[source] ?? 0) + 1;
+  }
+
+  /** Re-searches positions deeper and stores them as the answers for `depth`. */
+  public async deepen(fens: string[], depth: number) {
+    const deep = Math.min(24, depth + 4);
+    const found = new Map<number, PositionEval>();
+    await this.analyzeAll(fens.map((fen, index) => ({ index, fen })), deep, (i, r) => found.set(i, r), () => {});
+    found.forEach((r, i) => this.cache.set(`${depth} ${fens[i]}`, r));
+    this.persist();
+  }
   private size = 1;
   private hashMb = 32;
   private lines = 3;
@@ -75,9 +94,10 @@ export class EnginePool {
     const multiPv = this.lines;
     // With one line shown, a one-line cloud answer is enough.
     const need = this.shown === 1 && this.sources.length ? 1 : multiPv;
+    this.stats = {};
     let todo = jobs.filter((job) => {
       const hit = this.cache.get(`${depth} ${job.fen}`);
-      if (hit && hit.lines.length >= need) onResult(job.index, hit);
+      if (hit && hit.lines.length >= need) { this.count('saved'); onResult(job.index, hit); }
       return !hit || hit.lines.length < need;
     });
     // Ask the chosen services, one position at a time. A service is dropped for this run
@@ -103,6 +123,7 @@ export class EnginePool {
         }
         if (hit) {
           this.cache.set(`${depth} ${job.fen}`, hit);
+          this.count('cloud');
           onResult(job.index, hit);
         } else local.push(job);
       }
@@ -141,12 +162,16 @@ export class EnginePool {
           this.cache.set(`${depth} ${job.fen}`, result);
           finishedNodes += result.nodes;
           live[slot] = { depth: result.depth, nodes: 0, nps: 0 };
+          this.count('device');
           onResult(job.index, result);
           emit();
         }
       })
     );
-    if (run === this.generation) emit(true);
+    if (run === this.generation) {
+      emit(true);
+      this.persist();
+    }
   }
 
   public async stopSearch(): Promise<void> {

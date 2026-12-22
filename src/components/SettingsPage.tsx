@@ -46,6 +46,7 @@ export function SettingsPage({ settings: s, onChange, onClose }: Props) {
           </div>
         ))}
         <p className="text-xs text-[#a5a29b]">Positions are sent to the services you turn on. One-line services are used only when “Engine lines shown” is 1. Your device calculates anything they can't answer at your depth.</p>
+        {toggle('Battery saver (2 cores, 16 MB each)', s.saver, (v) => onChange({ saver: v }))}
         {num('Engine lines shown', 'lines', [1, 2, 3, 4, 5])}
         {num(`CPU cores to use (this device has ${CORES})`, 'engines', Array.from({ length: CORES }, (_, i) => i + 1))}
         {num('Memory per core', 'hashMb', [16, 32, 64, 128, 256], ' MB')}

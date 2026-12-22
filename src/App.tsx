@@ -1,3 +1,5 @@
+import { Hub } from './components/Hub';
+import { saveGame } from './utils/library';
 import { loadSettings, saveSettings, type Settings } from './utils/settings';
 import { SettingsPage } from './components/SettingsPage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -115,7 +117,7 @@ export function App() {
   const [flipped, setFlipped] = useState(false);
   const [settings, setSettings] = useState(loadSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { themeId, arrows: showTop3Arrows, lines, engines, hashMb, sources } = settings;
+  const { themeId, arrows: showTop3Arrows, lines, engines, hashMb, sources, saver } = settings;
   const updateSettings = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
   useEffect(() => {
     saveSettings(settings);
@@ -175,7 +177,7 @@ export function App() {
       const runId = ++analysisRunIdRef.current;
       const engine = ensureEngine();
       const perf = loadSettings();
-      engine.configure(perf.engines, perf.hashMb, perf.lines);
+      engine.configure(perf.saver ? Math.min(2, perf.engines) : perf.engines, perf.saver ? 16 : perf.hashMb, perf.lines);
       engine.sources = perf.sources;
 
       setEvaluations(new Map());
@@ -268,7 +270,12 @@ export function App() {
     [ensureEngine]
   );
 
-  const perfKey = `${lines}/${engines}/${hashMb}/${sources.join()}`;
+  const [hubOpen, setHubOpen] = useState(false);
+  useEffect(() => {
+    if (telemetry.status === 'idle' && moves.length && analyses.size >= moves.length) saveGame(meta, moves, analyses);
+  }, [telemetry.status, analyses, meta, moves]);
+
+  const perfKey = `${lines}/${engines}/${hashMb}/${sources.join()}/${saver}`;
   const appliedPerf = useRef(perfKey);
   useEffect(() => {
     if (settingsOpen || appliedPerf.current === perfKey) return;
@@ -669,6 +676,22 @@ export function App() {
   return (
     <div className="min-h-screen bg-[#1e1e1e] text-[#eae8e3] flex flex-col">
       {/* Top App Bar */}
+      {hubOpen && (
+        <Hub
+          fen={fens[currentPly] ?? meta.startingFen} meta={meta} moves={moves} analyses={analyses}
+          stats={engineRef.current?.stats ?? {}}
+          onOpen={(pgn) => { setHubOpen(false); handleLoadGame(pgn); }}
+          onClose={() => setHubOpen(false)}
+          onRecheck={async () => {
+            setHubOpen(false);
+            const critical = moves.filter((m) => ['blunder', 'mistake', 'miss', 'brilliant'].includes(analyses.get(m.ply)?.classification ?? ''));
+            setTelemetry((t) => ({ ...t, status: 'analyzing' }));
+            const run = ++analysisRunIdRef.current;
+            await ensureEngine().deepen(critical.flatMap((m) => [m.fenBefore, m.fenAfter]), targetDepth);
+            if (run === analysisRunIdRef.current) runFullGameAnalysis(fens, moves, targetDepth);
+          }}
+        />
+      )}
       {settingsOpen && (
         <SettingsPage settings={settings} onChange={updateSettings} onClose={() => setSettingsOpen(false)} />
       )}
@@ -753,6 +776,13 @@ export function App() {
                 Re-analyze
               </button>
             )}
+
+            <button
+              onClick={() => setHubOpen(true)}
+              className="rounded-lg bg-[#3a3835] px-3 py-1.5 text-xs font-bold cursor-pointer"
+            >
+              More
+            </button>
 
             <button
               onClick={() => setSettingsOpen(true)}

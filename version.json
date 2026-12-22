@@ -1,12 +1,12 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "apkVersion": "1.1",
   "apkVersionCode": 2,
-  "buildTime": "2026-12-22T17:54:34.432Z",
+  "buildTime": "2026-12-22T18:05:39.898Z",
   "htmlUrl": "https://raw.githubusercontent.com/SyedRafidulcoder/chess-game-review/main/chess-review.html",
   "htmlDownloadUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/chess-review.html",
-  "htmlSha256": "0fb4c82b383cd0381fd3b538680ec91f5b93b8486554999587f166f7d9fa751d",
-  "htmlSize": 3379982,
+  "htmlSha256": "b4be8eec16ed1cd5df991177effe49f7547988f606706d1263543ab44df14dbb",
+  "htmlSize": 3389710,
   "apkUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/ChessReview.apk",
-  "notes": "Choose cloud Stockfish services."
+  "notes": "Saved games, reports, puzzles, play, progress, explorer, battery saver."
 }
