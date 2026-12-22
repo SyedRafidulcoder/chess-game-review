@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-bg-app: #1e1e1e;
+  --color-bg-panel: #262421;
+  --color-bg-card: #302e2b;
+  --color-bg-hover: #3a3733;
+  --color-border-subtle: rgba(255, 255, 255, 0.08);
+  --color-accent-green: #81b64c;
+  --color-accent-green-hover: #93c95c;
+  --color-text-primary: #eae8e3;
+  --color-text-secondary: #a8a49e;
+  --color-text-muted: #76726c;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #1e1e1e;
+    color: #eae8e3;
+    font-family: var(--font-sans);
+  }
+}
+
+/* Custom sleek scrollbars */
+.custom-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+.custom-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* Eval bar smooth transition */
+.eval-fill {
+  transition: height 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Subtle pop-in animation for classification badges */
+@keyframes badge-pop {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-badge-pop {
+  animation: badge-pop 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes coach-slide {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-coach-slide {
+  animation: coach-slide 220ms ease-out forwards;
+}
+
+/* Subtle check red pulse on king square */
+.check-square-glow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(250, 65, 45, 0.92) 0%,
+    rgba(220, 45, 30, 0.65) 45%,
+    rgba(169, 0, 0, 0) 82%
+  );
+}
