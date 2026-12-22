@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Loader2,
   RotateCcw,
+  RefreshCw,
 } from 'lucide-react';
 import { SAMPLE_GAMES } from './data/sampleGames';
 import {
@@ -27,6 +28,16 @@ import {
 import { buildReviewSummary, classifyMove } from './utils/classifier';
 import { StockfishEngine } from './utils/stockfishWorker';
 import { playChessSound, setSoundMuted } from './utils/audio';
+import {
+  applyNativeUpdateAndReload,
+  checkWebOrStandaloneUpdate,
+  detectUpdateSource,
+  getInstalledVersion,
+  getNativeBridge,
+  markWebVersionReloadAttempted,
+  parseNativeUpdatePayload,
+  type UpdateState,
+} from './utils/updater';
 import { BoardArea } from './components/BoardArea';
 import { EvalBar } from './components/EvalBar';
 import { PlayerBanner } from './components/PlayerBanner';
@@ -35,6 +46,7 @@ import { ReviewTab } from './components/ReviewTab';
 import { MovesTab } from './components/MovesTab';
 import { EngineTab } from './components/EngineTab';
 import { ImportModal } from './components/ImportModal';
+import { UpdateBanner } from './components/UpdateBanner';
 
 type SidebarTab = 'review' | 'moves' | 'engine';
 
@@ -103,6 +115,14 @@ export function App() {
   const [showTop3Arrows, setShowTop3Arrows] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+
+  // Auto-updater state
+  const [updateState, setUpdateState] = useState<UpdateState>(() => ({
+    status: 'idle',
+    source: detectUpdateSource(),
+    currentVersion: getInstalledVersion(),
+  }));
+  const [updateDismissed, setUpdateDismissed] = useState(false);
 
   // Retry Mistake state
   const [isRetrying, setIsRetrying] = useState(false);
@@ -256,6 +276,108 @@ export function App() {
     runFullGameAnalysis(fens, moves, targetDepth);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Auto-update checker (native Android OTA bridge, hosted web auto-reload, or standalone HTML notice)
+  const runManualUpdateCheck = useCallback(async () => {
+    setUpdateDismissed(false);
+    const bridge = getNativeBridge();
+    if (bridge) {
+      setUpdateState((prev) => ({
+        ...prev,
+        status: 'checking',
+        source: 'native',
+        currentVersion: getInstalledVersion(),
+        manualCheck: true,
+        errorMessage: undefined,
+      }));
+      try {
+        bridge.checkForUpdates(true);
+      } catch (err) {
+        setUpdateState((prev) => ({
+          ...prev,
+          status: 'error',
+          manualCheck: true,
+          errorMessage: err instanceof Error ? err.message : 'Update check failed',
+        }));
+      }
+      return;
+    }
+
+    setUpdateState((prev) => ({
+      ...prev,
+      status: 'checking',
+      source: detectUpdateSource(),
+      currentVersion: getInstalledVersion(),
+      manualCheck: true,
+      errorMessage: undefined,
+    }));
+    const next = await checkWebOrStandaloneUpdate(true);
+    setUpdateState(next);
+  }, []);
+
+  const handleApplyUpdate = useCallback(() => {
+    if (updateState.source === 'native') {
+      applyNativeUpdateAndReload();
+      return;
+    }
+    if (updateState.latestVersion) {
+      markWebVersionReloadAttempted(updateState.latestVersion);
+    }
+    window.location.reload();
+  }, [updateState.source, updateState.latestVersion]);
+
+  useEffect(() => {
+    const bridge = getNativeBridge();
+    if (bridge) {
+      const handleNativePayload = (payloadJson: string) => {
+        const parsed = parseNativeUpdatePayload(payloadJson, getInstalledVersion());
+        if (!parsed) return;
+        setUpdateState(parsed);
+        if (
+          parsed.status === 'ready' ||
+          parsed.status === 'downloading' ||
+          parsed.status === 'apk-available' ||
+          parsed.manualCheck
+        ) {
+          setUpdateDismissed(false);
+        }
+      };
+      window.__onNativeUpdateEvent = handleNativePayload;
+      try {
+        const existing = bridge.getStatus();
+        if (existing) handleNativePayload(existing);
+      } catch {
+        // ignore bridge status read errors
+      }
+      return () => {
+        if (window.__onNativeUpdateEvent === handleNativePayload) {
+          delete window.__onNativeUpdateEvent;
+        }
+      };
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const next = await checkWebOrStandaloneUpdate(false);
+      if (cancelled) return;
+      setUpdateState(next);
+      if (next.status === 'ready' || next.status === 'available') {
+        setUpdateDismissed(false);
+      }
+    }, 1200);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  // Auto-dismiss "up to date" toast after a few seconds
+  useEffect(() => {
+    if (updateState.status !== 'up-to-date' || !updateState.manualCheck || updateDismissed) return;
+    const timer = window.setTimeout(() => setUpdateDismissed(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [updateState.status, updateState.manualCheck, updateDismissed]);
 
   const handleStopAnalysis = useCallback(async () => {
     analysisRunIdRef.current++;
@@ -560,6 +682,24 @@ export function App() {
                 <h1 className="truncate text-sm font-extrabold tracking-tight text-white">
                   Game Review
                 </h1>
+                <button
+                  type="button"
+                  onClick={runManualUpdateCheck}
+                  disabled={updateState.status === 'checking' || updateState.status === 'downloading'}
+                  title="Check for updates"
+                  className="inline-flex shrink-0 items-center gap-1 rounded bg-[#302e2b] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#a8a49e] ring-1 ring-white/8 transition hover:bg-[#3d3a35] hover:text-white disabled:opacity-75 cursor-pointer"
+                >
+                  {updateState.status === 'checking' || updateState.status === 'downloading' ? (
+                    <Loader2 className="h-2.5 w-2.5 animate-spin text-[#81b64c]" />
+                  ) : updateState.status === 'ready' ||
+                    updateState.status === 'available' ||
+                    updateState.status === 'apk-available' ? (
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#81b64c] animate-pulse" />
+                  ) : (
+                    <RefreshCw className="h-2.5 w-2.5 text-[#81b64c]" />
+                  )}
+                  v{updateState.currentVersion}
+                </button>
                 <span className="hidden rounded bg-[#302e2b] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#9a968f] sm:inline-block">
                   100% Local · Stockfish WASM
                 </span>
@@ -831,6 +971,15 @@ export function App() {
         isOpen={importOpen}
         onClose={() => setImportOpen(false)}
         onLoadInput={handleLoadGame}
+      />
+
+      {/* Automatic Update Notification Banner */}
+      <UpdateBanner
+        state={updateState}
+        dismissed={updateDismissed}
+        onDismiss={() => setUpdateDismissed(true)}
+        onApplyUpdate={handleApplyUpdate}
+        onRetryCheck={runManualUpdateCheck}
       />
     </div>
   );
