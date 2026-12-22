@@ -64,9 +64,7 @@ export const EngineTab: React.FC<EngineTabProps> = ({
                 className="truncate text-xs font-bold text-[#eae8e3]"
                 title={telemetry.engineName || 'Stockfish WASM'}
               >
-                {telemetry.engineName?.includes('Multi-Variant') || telemetry.engineName?.includes('2019')
-                  ? 'Stockfish 10 (WASM)'
-                  : telemetry.engineName || 'Stockfish WASM'}
+                {telemetry.engineName || 'Stockfish WASM'}
               </div>
               <div className={`text-[11px] font-medium ${statusColor}`}>{statusLabel}</div>
             </div>

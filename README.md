@@ -5,7 +5,7 @@ A complete, single-page Chess.com-style **Game Review** web application that run
 ## Quick Start
 
 ### Option 1 — Open the standalone single-file HTML
-Download [`chess-review.html`](./chess-review.html) (`1.63 MB`) and open it directly in any modern browser. Stockfish 10 WASM is embedded inside the HTML via a Blob Web Worker—no Node.js, server, or external engine files needed.
+Download [`chess-review.html`](./chess-review.html) (`3.2 MB`) and open it directly in any modern browser. Stockfish 19 Lite WASM is embedded inside the HTML via a Blob Web Worker—no Node.js, server, or external engine files needed.
 
 ### Option 2 — Run from source (Vite + React + TypeScript)
 ```bash
@@ -20,7 +20,7 @@ npm run build
 
 ## Features
 
-- **100% Local Stockfish 10 WASM Engine:** Runs inside a Web Worker (`MultiPV = 3`) with live depth, nodes/sec, and node counts. Default depth is **16** (toggleable from **12 to 22**).
+- **100% Local Stockfish 19 Lite WASM Engine:** Runs inside a Web Worker (`MultiPV = 3`) with live depth, nodes/sec, and node counts. Default depth is **16** (toggleable from **12 to 22**).
 - **Game Input & Chess.com Importer:** Paste raw PGN or standalone FEN strings, load 3 included sample games (Opera Game, Kasparov's Immortal, Club Tactical Rollercoaster), or fetch games directly from the Chess.com Public API (`https://api.chess.com/pub/player/{username}/games/archives`).
 - **Move Classification System:** Uses the logistic Win% formula (`50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`) to badge every move:
   - Brilliant (`!!`), Great (`!`), Best (`★`), Excellent, Good, Book (built-in ECO dictionary), Inaccuracy (`?!`), Mistake (`?`), and Blunder (`??`, including missed forced mates).
@@ -38,6 +38,6 @@ npm run build
 
 - React 19 + Vite + TypeScript + Tailwind CSS v4
 - `chess.js` & `react-chessboard` v5
-- `stockfish.js` (WASM) in a Web Worker
+- `stockfish` 19 lite, single-threaded (WASM, GPLv3) in a Web Worker
 - `recharts` & `lucide-react`
 - Web Audio API

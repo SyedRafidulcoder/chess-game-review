@@ -21,17 +21,6 @@ interface PendingSearch {
   aborted: boolean;
 }
 
-function isWasmSupported(): boolean {
-  try {
-    return (
-      typeof WebAssembly === 'object' &&
-      WebAssembly.validate(Uint8Array.of(0x0, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00))
-    );
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Parses a UCI info line emitted by Stockfish.
  * Note: Stockfish reports scores from the SIDE TO MOVE's perspective.
@@ -94,7 +83,7 @@ export class StockfishEngine {
   private ready = false;
   private initPromise: Promise<void> | null = null;
   private pending: PendingSearch | null = null;
-  private engineName = 'Stockfish 10 WASM';
+  private engineName = 'Stockfish 19 Lite';
   private multiPv = 3;
   private onInitStatus?: (name: string) => void;
 
@@ -112,11 +101,7 @@ export class StockfishEngine {
 
     this.initPromise = new Promise<void>((resolve, reject) => {
       try {
-        const scriptUrl = isWasmSupported()
-          ? '/stockfish/stockfish.wasm.js'
-          : '/stockfish/stockfish.js';
-
-        const worker = new Worker(scriptUrl);
+        const worker = new Worker('/stockfish/stockfish-19-lite-single.js');
         this.worker = worker;
 
         let uciOk = false;
@@ -131,7 +116,7 @@ export class StockfishEngine {
           if (!msg) return;
 
           if (msg.startsWith('id name ')) {
-            this.engineName = msg.replace('id name ', '').trim() + (isWasmSupported() ? ' (WASM)' : ' (JS)');
+            this.engineName = msg.replace('id name ', '').trim();
             this.onInitStatus?.(this.engineName);
           }
 
