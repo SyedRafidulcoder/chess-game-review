@@ -1,12 +1,12 @@
 {
-  "version": "1.6.0",
+  "version": "1.6.1",
   "apkVersion": "1.1",
   "apkVersionCode": 2,
-  "buildTime": "2026-12-22T18:05:39.898Z",
+  "buildTime": "2026-12-22T18:26:47.762Z",
   "htmlUrl": "https://raw.githubusercontent.com/SyedRafidulcoder/chess-game-review/main/chess-review.html",
   "htmlDownloadUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/chess-review.html",
-  "htmlSha256": "b4be8eec16ed1cd5df991177effe49f7547988f606706d1263543ab44df14dbb",
-  "htmlSize": 3389710,
+  "htmlSha256": "1f8e95460b69e015deb31dd7160a7a3cec6159050aba0103d578aeebc9d33a3a",
+  "htmlSize": 3390073,
   "apkUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/ChessReview.apk",
-  "notes": "Saved games, reports, puzzles, play, progress, explorer, battery saver."
+  "notes": "Fix playing against Stockfish on touch screens."
 }

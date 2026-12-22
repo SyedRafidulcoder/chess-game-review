@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Chess } from 'chess.js';
+import { Chess, type Square } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
 import type { GameMeta, MoveAnalysis, MoveRecord } from '../types/chess';
 import { StockfishEngine } from '../utils/stockfishWorker';
@@ -13,6 +13,24 @@ const BAD = ['blunder', 'mistake', 'miss'];
 const avg = (a: number[]) => (a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : '–');
 const tally = (keys: string[]) => Object.entries(keys.reduce<Record<string, number>>((t, k) => ({ ...t, [k]: (t[k] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
 
+/** Board that accepts both tap-tap and drag, for touch screens. */
+function TapBoard({ fen, side, onMove }: { fen: string; side: string; onMove: (from: string, to: string) => boolean }) {
+  const [from, setFrom] = useState<string | null>(null);
+  return (
+    <div style={{ touchAction: 'none' }}>
+      <Chessboard options={{ id: 'hub-board', position: fen, boardOrientation: side === 'w' ? 'white' : 'black',
+        squareStyles: from ? { [from]: { boxShadow: 'inset 0 0 0 4px #81b64c' } } : {},
+        onSquareClick: ({ square }) => {
+          const piece = new Chess(fen).get(square as Square);
+          if (piece?.color === side) return setFrom(square);
+          if (from) onMove(from, square);
+          setFrom(null);
+        },
+        onPieceDrop: ({ sourceSquare, targetSquare }) => { setFrom(null); return !!targetSquare && onMove(sourceSquare, targetSquare); } }} />
+    </div>
+  );
+}
+
 function Puzzles({ games }: { games: Saved[] }) {
   const all = games.flatMap((g) => g.mistakes);
   const day = Math.floor(Date.now() / 86400000);
@@ -24,8 +42,8 @@ function Puzzles({ games }: { games: Saved[] }) {
   return (
     <div className="space-y-2">
       <p>Puzzle {i + 1} of {set.length}. {p.fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move. {msg}</p>
-      <Chessboard options={{ position: p.fen, boardOrientation: p.fen.split(' ')[1] === 'w' ? 'white' : 'black',
-        onPieceDrop: ({ sourceSquare, targetSquare }) => { setMsg(p.best.startsWith(`${sourceSquare}${targetSquare}`) ? 'Correct!' : 'Not that one. Try again.'); return false; } }} />
+      <TapBoard key={i} fen={p.fen} side={p.fen.split(' ')[1]}
+        onMove={(from, to) => { setMsg(p.best.startsWith(from + to) ? 'Correct!' : 'Not that one. Try again.'); return false; }} />
       <button className={btn} onClick={() => setMsg(`Best move: ${p.best}`)}>Show answer</button>{' '}
       <button className={btn} onClick={() => { setI((i + 1) % set.length); setMsg('Find the best move.'); }}>Next</button>
     </div>
@@ -36,6 +54,7 @@ function Play({ start }: { start: string }) {
   const [fen, setFen] = useState(start);
   const [level, setLevel] = useState(6);
   const engine = useRef<StockfishEngine | null>(null);
+  const [error, setError] = useState('');
   useEffect(() => { engine.current = new StockfishEngine(16); return () => engine.current?.terminate(); }, []);
   const me = start.split(' ')[1];
   const game = new Chess(fen);
@@ -48,20 +67,19 @@ function Play({ start }: { start: string }) {
       if (!live || !m) return;
       g.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
       setFen(g.fen());
-    });
+    }).catch((e) => live && setError(String(e.message ?? e)));
     return () => { live = false; };
   }, [fen, level, me]);
   return (
     <div className="space-y-2">
       <label>Strength (search depth) {level} <input type="range" min={1} max={15} value={level} onChange={(e) => setLevel(+e.target.value)} /></label>
-      <p>{game.isCheckmate() ? 'Checkmate.' : game.isGameOver() ? 'Draw.' : game.turn() === me ? 'Your move.' : 'Stockfish is thinking…'}</p>
-      <Chessboard options={{ position: fen, boardOrientation: me === 'w' ? 'white' : 'black',
-        onPieceDrop: ({ sourceSquare, targetSquare }) => {
-          const g = new Chess(fen);
-          if (g.turn() !== me || !targetSquare) return false;
-          try { g.move({ from: sourceSquare, to: targetSquare, promotion: 'q' }); } catch { return false; }
-          setFen(g.fen()); return true;
-        } }} />
+      <p>{error ? `Stockfish failed: ${error}` : game.isCheckmate() ? 'Checkmate.' : game.isGameOver() ? 'Draw.' : game.turn() === me ? 'Your move.' : 'Stockfish is thinking…'}</p>
+      <TapBoard fen={fen} side={me} onMove={(from, to) => {
+        const g = new Chess(fen);
+        if (g.turn() !== me) return false;
+        try { g.move({ from, to, promotion: 'q' }); } catch { return false; }
+        setFen(g.fen()); return true;
+      }} />
       <button className={btn} onClick={() => setFen(start)}>Restart</button>
     </div>
   );
