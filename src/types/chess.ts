@@ -3,6 +3,7 @@ export type Color = 'w' | 'b';
 export type Classification =
   | 'brilliant'
   | 'great'
+  | 'tricky'
   | 'best'
   | 'excellent'
   | 'good'
@@ -131,6 +132,7 @@ export interface MoveAnalysis {
 
 export interface ClassificationCounts {
   brilliant: number;
+  tricky: number;
   great: number;
   best: number;
   excellent: number;
@@ -196,6 +198,7 @@ export interface ClassificationMeta {
 export const CLASSIFICATION_ORDER: Classification[] = [
   'brilliant',
   'great',
+  'tricky',
   'best',
   'excellent',
   'good',
@@ -222,6 +225,14 @@ export const CLASSIFICATION_META: Record<Classification, ClassificationMeta> = {
     color: '#5c8bb0',
     bgClass: 'bg-[#5c8bb0]',
     description: 'The one move that was critical to the outcome.',
+  },
+  tricky: {
+    id: 'tricky',
+    label: 'Tricky',
+    symbol: '!?',
+    color: '#9b59d0',
+    bgClass: 'bg-[#9b59d0]',
+    description: 'A good move or inaccuracy that is hard to answer.',
   },
   best: {
     id: 'best',

@@ -52,7 +52,8 @@ const CustomDot: React.FC<CustomDotProps> = ({ cx, cy, payload, currentPly }) =>
     payload.classification === 'blunder' ||
     payload.classification === 'mistake' ||
     payload.classification === 'miss' ||
-    payload.classification === 'brilliant'
+    payload.classification === 'brilliant' ||
+    payload.classification === 'tricky'
   ) {
     return (
       <circle

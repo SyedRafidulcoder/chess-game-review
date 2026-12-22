@@ -71,6 +71,17 @@ function detectSacrifice(move: MoveRecord): boolean {
   return false;
 }
 
+function isTricky(move: MoveRecord, after: PositionEval, sacrifice: boolean, winPct: number): boolean {
+  const [first, second] = after.lines;
+  if (!first || !second || winPct < 25) return false;
+  const them = move.color === 'w' ? 'b' : 'w';
+  const onlyReply = scoreToWinPct(first.score, them) - scoreToWinPct(second.score, them) >= 15;
+  const threat = sacrifice || move.isCheck || hangingPieces(move.fenAfter, them).size > 0;
+  // a plain recapture is not hard to find
+  const obvious = !sacrifice && after.bestMove?.slice(2, 4) === move.uci.slice(2, 4);
+  return onlyReply && threat && !obvious;
+}
+
 /**
  * Detects whether the mover missed a forced mate that was available before their move.
  */
@@ -165,6 +176,8 @@ export function classifyMove(
     classification = 'best';
   } else if ((isMissedMate && winPctAfter >= 50) || (winPctLoss > 10 && gaveBackChance)) {
     classification = 'miss';
+  } else if (winPctLoss > 2 && winPctLoss <= 10 && isTricky(move, evalAfter, isSacrifice, winPctAfter)) {
+    classification = 'tricky';
   } else if (winPctLoss <= 2) {
     classification = 'excellent';
   } else if (winPctLoss <= 5) {
@@ -227,6 +240,7 @@ function emptyCounts(): ClassificationCounts {
   return {
     brilliant: 0,
     great: 0,
+    tricky: 0,
     best: 0,
     excellent: 0,
     good: 0,

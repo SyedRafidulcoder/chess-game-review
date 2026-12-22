@@ -142,7 +142,7 @@ export const BoardArea: React.FC<BoardAreaProps> = ({
       styles[lastMove.to] = {
         backgroundColor:
           clsColor &&
-          ['brilliant', 'great', 'blunder', 'mistake', 'miss'].includes(currentAnalysis!.classification)
+          ['brilliant', 'great', 'tricky', 'blunder', 'mistake', 'miss'].includes(currentAnalysis!.classification)
             ? `${clsColor}66`
             : highlightTo,
       };

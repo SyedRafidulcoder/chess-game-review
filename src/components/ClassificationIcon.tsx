@@ -34,6 +34,12 @@ export const ClassificationIcon: React.FC<Props> = ({
             !!
           </text>
         );
+      case 'tricky':
+        return (
+          <text x="16" y="21.5" textAnchor="middle" fill="#ffffff" fontSize="15.5" fontWeight="900" fontFamily="Inter, sans-serif" letterSpacing="-0.8">
+            !?
+          </text>
+        );
       case 'great':
         return (
           <text

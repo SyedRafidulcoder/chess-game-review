@@ -143,6 +143,13 @@ export function generateCoachCommentary(input: CoachInput): { headline: string; 
       };
     }
 
+    case 'tricky': {
+      return {
+        headline: `${move.san} is Tricky! (!?)`,
+        text: 'Not the strongest move, but it sets a real problem: your opponent has to find one precise reply.',
+      };
+    }
+
     case 'great': {
       if (move.isCheck) {
         return {
