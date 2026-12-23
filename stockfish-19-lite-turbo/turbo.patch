@@ -1,0 +1,53 @@
+diff --git a/src/emscripten/wasm-makefile.mk b/src/emscripten/wasm-makefile.mk
+index cd9103f..f213fb9 100644
+--- a/src/emscripten/wasm-makefile.mk
++++ b/src/emscripten/wasm-makefile.mk
+@@ -110,8 +110,12 @@ ifeq ($(WASM_SINGLE_THREADED),yes)
+ 	#EM_LDFLAGS += -s EXPORTED_FUNCTIONS="['_stop', '_ponderhit', '_main']"
+ 	# Add a second pre-js file.
+ 	#EM_LDFLAGS  += --pre-js emscripten/pre-single-threaded.js
++ifeq ($(USE_JSPI),yes)
++	EM_LDFLAGS  += -s JSPI=1 -s JSPI_EXPORTS=command
++else
+ 	EM_LDFLAGS  += -s ASYNCIFY=1
+ 	EM_LDFLAGS  += -s ASYNCIFY_STACK_SIZE=10485760
++endif
+ 	#NOTE: Single-threaded uses the on-demand command() ccall (process_command),
+ 	#NOT the glue queue / loop() design (there is no (proxy) main thread). So
+ 	#glue.cpp is not needed and _command (not _uci) is exported.
+@@ -174,3 +178,6 @@ EM_LDFLAGS  += --extern-post-js emscripten/extern-post.js
+ 
+ EXTRACXXFLAGS += $(EM_CXXFLAGS)
+ EXTRALDFLAGS += $(EM_LDFLAGS)
++
++EXTRACXXFLAGS += $(XFLAGS)
++EXTRALDFLAGS += $(XFLAGS)
+diff --git a/src/search.cpp b/src/search.cpp
+index b91d90b..c7ee428 100644
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -52,6 +52,15 @@
+ 
+ #ifdef __EMSCRIPTEN_SINGLE_THREADED__
+     #include <emscripten.h>
++// Yield through a MessageChannel: unlike setTimeout(0), browsers do not
++// clamp it to 4 ms, so no search time is lost while still letting "stop" in.
++EM_ASYNC_JS(void, sf_yield, (), {
++    await new Promise(function (resolve) {
++        var c = new MessageChannel();
++        c.port1.onmessage = function () { c.port1.close(); resolve(); };
++        c.port2.postMessage(0);
++    });
++});
+ #endif
+ 
+ namespace Stockfish {
+@@ -2132,7 +2141,7 @@ void SearchManager::check_time(Search::Worker& worker) {
+ #ifdef __EMSCRIPTEN_SINGLE_THREADED__
+     if (elapsed - lastElapsed >= 45) {
+         lastElapsed = elapsed;
+-        emscripten_sleep(0);
++        sf_yield();
+     }
+ #endif
+ 
