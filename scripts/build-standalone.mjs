@@ -4,26 +4,32 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const safe = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 const asset = (p) => readFileSync('dist' + p, 'utf8');
-const engine = readFileSync('public/stockfish/stockfish-19-lite-single.js', 'utf8');
-const wasm = readFileSync('public/stockfish/stockfish-19-lite-single.wasm').toString('base64');
+const read = (p) => ({
+  js: readFileSync(p + '.js', 'utf8'),
+  wasm: readFileSync(p + '.wasm').toString('base64'),
+});
+const engines = {
+  single: read('public/stockfish/stockfish-19-lite-single'),
+  turbo: read('stockfish-19-lite-turbo/stockfish-19-lite-turbo-single'),
+};
 
 const shim = `<script>
 (function () {
-  var engine = ${safe(JSON.stringify(engine))};
-  var wasm = "${wasm}";
+  var engines = ${safe(JSON.stringify(engines))};
   var Native = window.Worker;
-  var url;
+  var urls = {};
   window.Worker = function (src, options) {
     if (String(src).indexOf('/stockfish/') === -1) return new Native(src, options);
-    if (!url) {
+    var key = String(src).indexOf('turbo') === -1 ? 'single' : 'turbo';
+    if (!urls[key]) {
       // A file:// page can't share blob URLs with its worker, so the worker unpacks the WASM itself.
-      var preamble = 'var b64="' + wasm + '";var nativeFetch=self.fetch.bind(self);' +
+      var preamble = 'var b64="' + engines[key].wasm + '";var nativeFetch=self.fetch.bind(self);' +
         'self.fetch=function(u,o){if(String(u)!=="sf.wasm")return nativeFetch(u,o);' +
         'var bytes=Uint8Array.from(atob(b64),function(c){return c.charCodeAt(0)});' +
         'return Promise.resolve(new Response(bytes,{headers:{"Content-Type":"application/wasm"}}))};';
-      url = URL.createObjectURL(new Blob([preamble, engine], { type: 'application/javascript' })) + '#sf.wasm';
+      urls[key] = URL.createObjectURL(new Blob([preamble, engines[key].js], { type: 'application/javascript' })) + '#sf.wasm';
     }
-    return new Native(url, options);
+    return new Native(urls[key], options);
   };
 })();
 </script>`;

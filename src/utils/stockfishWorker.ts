@@ -79,6 +79,13 @@ function getSideToMove(fen: string): 'w' | 'b' {
   return parts[1] === 'b' ? 'b' : 'w';
 }
 
+// The turbo build needs relaxed SIMD and JSPI (Chrome / Android WebView 137+).
+const TURBO =
+  typeof WebAssembly === 'object' &&
+  'Suspending' in WebAssembly &&
+  WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,15,1,13,0,65,1,253,15,65,2,253,15,253,128,2,11]));
+const ENGINE_URL = `/stockfish/stockfish-19-lite-${TURBO ? 'turbo-single' : 'single'}.js`;
+
 export class StockfishEngine {
   private worker: Worker | null = null;
   private ready = false;
@@ -105,7 +112,7 @@ export class StockfishEngine {
 
     this.initPromise = new Promise<void>((resolve, reject) => {
       try {
-        const worker = new Worker('/stockfish/stockfish-19-lite-single.js');
+        const worker = new Worker(ENGINE_URL);
         this.worker = worker;
 
         let uciOk = false;
@@ -120,7 +127,7 @@ export class StockfishEngine {
           if (!msg) return;
 
           if (msg.startsWith('id name ')) {
-            this.engineName = msg.replace('id name ', '').trim();
+            this.engineName = msg.replace('id name ', '').trim() + (TURBO ? ' Turbo' : '');
             this.onInitStatus?.(this.engineName);
           }
 
