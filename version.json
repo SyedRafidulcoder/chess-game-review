@@ -1,12 +1,12 @@
 {
-  "version": "1.6.1",
+  "version": "1.7.0",
   "apkVersion": "1.1",
   "apkVersionCode": 2,
-  "buildTime": "2026-12-22T18:26:47.762Z",
+  "buildTime": "2026-12-23T08:26:46.641Z",
   "htmlUrl": "https://raw.githubusercontent.com/SyedRafidulcoder/chess-game-review/main/chess-review.html",
   "htmlDownloadUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/chess-review.html",
-  "htmlSha256": "1f8e95460b69e015deb31dd7160a7a3cec6159050aba0103d578aeebc9d33a3a",
-  "htmlSize": 3390073,
+  "htmlSha256": "1ce88b83e83fa2658892667635bea6270050a81b70ef8f5918d99213528331a3",
+  "htmlSize": 3400969,
   "apkUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/ChessReview.apk",
-  "notes": "Fix playing against Stockfish on touch screens."
+  "notes": "Liquid glass UI, new animations, move effects and the Tricky classification."
 }
