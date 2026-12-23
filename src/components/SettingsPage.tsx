@@ -58,6 +58,7 @@ export function SettingsPage({ settings: s, onChange, onClose }: Props) {
         </label>
         {toggle('Moving background', s.aurora, (v) => onChange({ aurora: v }))}
         {toggle('Edge refraction (Chrome and Android)', s.refract, (v) => onChange({ refract: v }))}
+        {toggle('Fast analysis (2 lines, stops early when the game is decided)', s.fast, (v) => onChange({ fast: v }))}
         {toggle('Sound', !s.muted, (v) => onChange({ muted: !v }))}
         {toggle('Engine arrows (up to 3)', s.arrows, (v) => onChange({ arrows: v }))}
         <h3 className="font-bold">Engine</h3>

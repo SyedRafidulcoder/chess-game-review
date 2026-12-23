@@ -18,6 +18,8 @@ interface PendingSearch {
   lastNodes: number;
   lastNps: number;
   aborted: boolean;
+  early?: boolean;
+  stopSent?: boolean;
 }
 
 /**
@@ -186,6 +188,13 @@ export class StockfishEngine {
           });
         }
 
+        // decided games: a forced mate or +/-9 pawns will not change the verdict
+        const decided = parsed.score.mate !== null || Math.abs(parsed.score.cp ?? 0) >= 900;
+        if (p.early && !p.stopSent && parsed.multipv === 1 && parsed.depth >= 12 && decided) {
+          p.stopSent = true;
+          this.worker?.postMessage('stop');
+        }
+
         if (!p.aborted) {
           p.onProgress?.({ depth: p.lastDepth, nodes: p.lastNodes, nps: p.lastNps });
         }
@@ -226,7 +235,7 @@ export class StockfishEngine {
     fen: string,
     targetDepth: number,
     onProgress?: (progress: SearchProgress) => void,
-    options?: { multiPv?: number }
+    options?: { multiPv?: number; early?: boolean }
   ): Promise<PositionEval> {
     await this.init();
     if (!this.worker) throw new Error('Stockfish worker is not available.');
@@ -257,6 +266,7 @@ export class StockfishEngine {
         lastNodes: 0,
         lastNps: 0,
         aborted: false,
+        early: options?.early,
       };
 
       this.worker!.postMessage(`position fen ${fen}`);

@@ -124,7 +124,7 @@ export function App() {
   const [flipped, setFlipped] = useState(false);
   const [settings, setSettings] = useState(loadSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { themeId, arrows: showTop3Arrows, lines, engines, hashMb, sources, saver } = settings;
+  const { themeId, arrows: showTop3Arrows, lines, engines, hashMb, sources, saver, fast } = settings;
   const updateSettings = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
   useEffect(() => {
     saveSettings(settings);
@@ -184,7 +184,7 @@ export function App() {
       const runId = ++analysisRunIdRef.current;
       const engine = ensureEngine();
       const perf = loadSettings();
-      engine.configure(perf.saver ? Math.min(2, perf.engines) : perf.engines, perf.saver ? 16 : perf.hashMb, perf.lines);
+      engine.configure(perf.saver ? Math.min(2, perf.engines) : perf.engines, perf.saver ? 16 : perf.hashMb, perf.lines, perf.fast);
       engine.sources = perf.sources;
 
       setEvaluations(new Map());
@@ -282,7 +282,7 @@ export function App() {
     if (telemetry.status === 'idle' && moves.length && analyses.size >= moves.length) saveGame(meta, moves, analyses);
   }, [telemetry.status, analyses, meta, moves]);
 
-  const perfKey = `${lines}/${engines}/${hashMb}/${sources.join()}/${saver}`;
+  const perfKey = `${lines}/${engines}/${hashMb}/${sources.join()}/${saver}/${fast}`;
   const appliedPerf = useRef(perfKey);
   useEffect(() => {
     if (settingsOpen || appliedPerf.current === perfKey) return;

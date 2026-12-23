@@ -1,4 +1,5 @@
 import type { PositionEval } from '../types/chess';
+import { Chess } from 'chess.js';
 import { load, save } from './library';
 import { PROVIDERS } from './cloudEval';
 import { StockfishEngine } from './stockfishWorker';
@@ -32,7 +33,7 @@ export class EnginePool {
     const deep = Math.min(24, depth + 4);
     const found = new Map<number, PositionEval>();
     await this.analyzeAll(fens.map((fen, index) => ({ index, fen })), deep, (i, r) => found.set(i, r), () => {});
-    found.forEach((r, i) => this.cache.set(`${depth} ${fens[i]}`, r));
+    found.forEach((r, i) => this.cache.set(this.key(depth, fens[i]), r));
     this.persist();
   }
   private size = 1;
@@ -40,13 +41,20 @@ export class EnginePool {
   private lines = 3;
   public sources: string[] = [];
   private shown = 3;
+  private fast = true;
 
-  public configure(size: number, hashMb: number, lines: number) {
+  // fast results are cached apart from full ones
+  private key(depth: number, fen: string) {
+    return `${this.fast ? 'f' : ''}${depth} ${fen}`;
+  }
+
+  public configure(size: number, hashMb: number, lines: number, fast = true) {
+    this.fast = fast;
     if (size !== this.size || hashMb !== this.hashMb) this.terminate();
     this.size = size;
     this.hashMb = hashMb;
-    this.shown = lines;
-    this.lines = Math.max(2, lines); // move classification compares the top two
+    this.shown = fast ? Math.min(2, lines) : lines;
+    this.lines = fast ? 2 : Math.max(2, lines); // move classification compares the top two
   }
 
   constructor(onName?: (name: string) => void) {
@@ -96,7 +104,7 @@ export class EnginePool {
     const need = this.shown === 1 && this.sources.length ? 1 : multiPv;
     this.stats = {};
     let todo = jobs.filter((job) => {
-      const hit = this.cache.get(`${depth} ${job.fen}`);
+      const hit = this.cache.get(this.key(depth, job.fen));
       if (hit && hit.lines.length >= need) { this.count('saved'); onResult(job.index, hit); }
       return !hit || hit.lines.length < need;
     });
@@ -122,7 +130,7 @@ export class EnginePool {
           if (hit) break;
         }
         if (hit) {
-          this.cache.set(`${depth} ${job.fen}`, hit);
+          this.cache.set(this.key(depth, job.fen), hit);
           this.count('cloud');
           onResult(job.index, hit);
         } else local.push(job);
@@ -152,14 +160,16 @@ export class EnginePool {
         while (run === this.generation && (chunk.length || next < chunks.length)) {
           if (!chunk.length) chunk = [...chunks[next++]];
           const job = chunk.shift()!;
-          const result = await engine.analyzePosition(job.fen, depth, (progress) => {
+          // a forced move needs no deep search
+          const forced = this.fast && new Chess(job.fen).moves().length === 1;
+          const result = await engine.analyzePosition(job.fen, forced ? Math.min(8, depth) : depth, (progress) => {
             if (run !== this.generation) return;
             live[slot] = progress;
             emit();
-          }, { multiPv });
+          }, { multiPv, early: this.fast });
           if (run !== this.generation) return;
           if (this.cache.size > 4000) this.cache.clear();
-          this.cache.set(`${depth} ${job.fen}`, result);
+          this.cache.set(this.key(depth, job.fen), result);
           finishedNodes += result.nodes;
           live[slot] = { depth: result.depth, nodes: 0, nps: 0 };
           this.count('device');
