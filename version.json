@@ -1,12 +1,12 @@
 {
-  "version": "1.7.1",
+  "version": "1.8.0",
   "apkVersion": "1.1",
   "apkVersionCode": 2,
-  "buildTime": "2026-12-23T08:44:10.504Z",
+  "buildTime": "2026-12-23T09:48:05.864Z",
   "htmlUrl": "https://raw.githubusercontent.com/SyedRafidulcoder/chess-game-review/main/chess-review.html",
   "htmlDownloadUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/chess-review.html",
-  "htmlSha256": "62439b91bd522e2b081c2826ca5b59547125fd027f25a4b6394bb3974d804d04",
-  "htmlSize": 3405612,
+  "htmlSha256": "7ab00b7e8632965690ab9dbf796890425dcac9e01fa5f26af7b2e18701fc55c7",
+  "htmlSize": 3406052,
   "apkUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/ChessReview.apk",
-  "notes": "Better screen fit, bug fixes, reopens your last game, solid panels by default."
+  "notes": "Fast analysis mode: reviews finish much sooner."
 }
