@@ -139,11 +139,14 @@ export function Hub(p: Props) {
   const mine = games.flatMap((g) => g.plies.filter((m) => !name || (m.color === 'w' ? g.white : g.black).toLowerCase() === name.toLowerCase()));
   const bad = mine.filter((m) => BAD.includes(m.cls));
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#302e2b] text-[#e8e6e3]">
+    <div role="dialog" aria-modal="true" aria-label="More" className="fixed inset-0 z-50 overflow-y-auto bg-[#302e2b] text-[#e8e6e3]">
       <div className="mx-auto max-w-lg space-y-3 p-4 text-sm">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-wrap items-center gap-1.5 border-b border-white/10 bg-[#1f1e1b] p-4">
+          <h2 className="mr-auto text-xl font-bold">More</h2>
+          <button className={`${btn} !bg-[#81b64c] text-black`} onClick={p.onClose}>Done</button>
+          <div role="tablist" className="flex w-full gap-1.5 overflow-x-auto pt-2">
           {TABS.map((t) => <button key={t} className={`${btn} ${t === tab ? '!bg-[#81b64c] text-black' : ''}`} onClick={() => setTab(t)}>{t}</button>)}
-          <button className={btn} onClick={p.onClose}>Close</button>
+          </div>
         </div>
         {tab === 'Games' && (games.length ? games.map((g) => (
           <button key={g.pgn} className={`${btn} block w-full text-left`} onClick={() => p.onOpen(g.pgn)}>{g.white} vs {g.black} ({g.result}), {g.date}</button>

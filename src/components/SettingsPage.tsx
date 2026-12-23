@@ -21,9 +21,9 @@ export function SettingsPage({ settings: s, onChange, onClose }: Props) {
     </label>
   );
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#302e2b] text-[#e8e6e3]">
+    <div role="dialog" aria-modal="true" aria-label="Settings" className="fixed inset-0 z-50 overflow-y-auto bg-[#302e2b] text-[#e8e6e3]">
       <div className="mx-auto max-w-lg space-y-4 p-5">
-        <div className="flex items-center justify-between">
+        <div className="sticky top-0 z-10 -mx-5 -mt-5 flex items-center justify-between bg-[#1f1e1b] p-5">
           <h2 className="text-xl font-bold">Settings</h2>
           <button onClick={onClose} className="rounded-lg bg-[#81b64c] px-4 py-2 text-sm font-bold text-[#141d0b]">Done</button>
         </div>

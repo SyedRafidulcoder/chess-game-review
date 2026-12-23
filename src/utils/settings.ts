@@ -3,7 +3,7 @@ import { applyLook } from './look';
 
 export const CORES = navigator.hardwareConcurrency || 4;
 export interface Settings { themeId: BoardThemeId; muted: boolean; arrows: boolean; lines: number; engines: number; hashMb: number; sources: string[]; saver: boolean; glass: 'off' | 'frosted' | 'liquid'; motion: 'off' | 'subtle' | 'full'; accent: string; blur: number; aurora: boolean; refract: boolean }
-const DEFAULTS: Settings = { themeId: 'green', muted: false, arrows: false, lines: 3, engines: Math.max(1, Math.min(8, CORES - 1)), hashMb: 32, sources: [], saver: false, glass: 'liquid', motion: 'full', accent: '#81b64c', blur: 18, aurora: true, refract: false };
+const DEFAULTS: Settings = { themeId: 'green', muted: false, arrows: false, lines: 3, engines: Math.max(1, Math.min(8, CORES - 1)), hashMb: 32, sources: [], saver: false, glass: 'off', motion: 'full', accent: '#81b64c', blur: 18, aurora: true, refract: false };
 const KEY = 'chess-review-settings';
 
 export function loadSettings(): Settings {

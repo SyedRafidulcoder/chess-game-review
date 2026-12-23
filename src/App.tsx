@@ -1,5 +1,5 @@
 import { Hub } from './components/Hub';
-import { saveGame } from './utils/library';
+import { load, save, saveGame } from './utils/library';
 import { loadSettings, saveSettings, type Settings } from './utils/settings';
 import { SettingsPage } from './components/SettingsPage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -92,9 +92,16 @@ function createTerminalEval(fen: string): PositionEval | null {
 
 export function App() {
   // Game state
-  const [meta, setMeta] = useState<GameMeta>(() => parseGameInput(SAMPLE_GAMES[0].pgn, 'sample').meta);
-  const [moves, setMoves] = useState<MoveRecord[]>(() => parseGameInput(SAMPLE_GAMES[0].pgn, 'sample').moves);
-  const [fens, setFens] = useState<string[]>(() => parseGameInput(SAMPLE_GAMES[0].pgn, 'sample').fens);
+  const [initial] = useState(() => {
+    try {
+      const last = load<{ raw: string; source: GameMeta['source'] } | null>('last', null);
+      if (last) return parseGameInput(last.raw, last.source);
+    } catch { /* saved game no longer parses */ }
+    return parseGameInput(SAMPLE_GAMES[0].pgn, 'sample');
+  });
+  const [meta, setMeta] = useState<GameMeta>(initial.meta);
+  const [moves, setMoves] = useState<MoveRecord[]>(initial.moves);
+  const [fens, setFens] = useState<string[]>(initial.fens);
   const [currentPly, setCurrentPly] = useState(0);
 
   // Analysis state
@@ -409,6 +416,7 @@ export function App() {
   const handleLoadGame = useCallback(
     (raw: string, source: GameMeta['source'] = 'pgn') => {
       const parsed = parseGameInput(raw, source);
+      save('last', { raw, source });
       setIsPlaying(false);
       setIsRetrying(false);
       setRetryFeedback('none');
@@ -464,6 +472,11 @@ export function App() {
   );
 
   // Autoplay interval
+  const togglePlay = useCallback(() => {
+    if (!isPlaying && currentPly >= moves.length) goToPly(0, false);
+    setIsPlaying((p) => !p);
+  }, [isPlaying, currentPly, moves.length, goToPly]);
+
   useEffect(() => {
     if (!isPlaying) return;
     if (currentPly >= moves.length) {
@@ -481,6 +494,14 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (hubOpen || settingsOpen) {
+        if (e.key === 'Escape') {
+          setHubOpen(false);
+          setSettingsOpen(false);
+        }
+        return;
+      }
       if (importOpen) {
         if (e.key === 'Escape') setImportOpen(false);
         return;
@@ -507,7 +528,7 @@ export function App() {
         setFlipped((f) => !f);
       } else if (e.key === ' ') {
         e.preventDefault();
-        setIsPlaying((p) => !p);
+        togglePlay();
       } else if (e.key === 'Escape' && isRetrying) {
         setIsRetrying(false);
         setRetryFeedback('none');
@@ -516,7 +537,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentPly, moves.length, goToPly, importOpen, isRetrying]);
+  }, [currentPly, moves.length, goToPly, importOpen, isRetrying, hubOpen, settingsOpen, togglePlay]);
 
   // Derived active state
   const currentMove = currentPly > 0 ? moves[currentPly - 1] ?? null : null;
@@ -572,7 +593,12 @@ export function App() {
     (source: string, target: string): boolean => {
       if (!isRetrying || !currentAnalysis || !currentMove) return false;
       const chess = new Chess(currentMove.fenBefore);
-      const legal = chess.move({ from: source, to: target, promotion: 'q' });
+      let legal;
+      try {
+        legal = chess.move({ from: source, to: target, promotion: currentAnalysis.bestMoveUci?.[4] ?? 'q' });
+      } catch {
+        return false;
+      }
       if (!legal) return false;
 
       const playedUci = legal.from + legal.to;
@@ -582,9 +608,6 @@ export function App() {
         setRetryFeedback('correct');
         playChessSound('correct');
         setSelectedSquare(null);
-        window.setTimeout(() => {
-          setIsRetrying(false);
-        }, 1200);
         return true;
       } else {
         setRetryFeedback('wrong');
@@ -595,6 +618,12 @@ export function App() {
     },
     [isRetrying, currentAnalysis, currentMove]
   );
+
+  useEffect(() => {
+    if (!isRetrying || retryFeedback !== 'correct') return;
+    const timer = window.setTimeout(() => setIsRetrying(false), 1200);
+    return () => window.clearTimeout(timer);
+  }, [isRetrying, retryFeedback]);
 
   const handleSquareClick = useCallback(
     (square: string) => {
@@ -724,7 +753,7 @@ export function App() {
                   )}
                   v{updateState.currentVersion}
                 </button>
-                <span className="hidden rounded bg-[#302e2b] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#9a968f] sm:inline-block">
+                <span className="hidden rounded bg-[#302e2b] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#9a968f] xl:inline-block">
                   100% Local · Stockfish WASM
                 </span>
               </div>
@@ -881,7 +910,7 @@ export function App() {
                 setIsPlaying(false);
                 goToPly(currentPly - 1, true);
               }}
-              onTogglePlay={() => setIsPlaying((p) => !p)}
+              onTogglePlay={togglePlay}
               onNext={() => {
                 setIsPlaying(false);
                 goToPly(currentPly + 1, true);

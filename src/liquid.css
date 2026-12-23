@@ -61,4 +61,60 @@ button:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
 [data-motion="full"] .animate-coach-slide { animation: rise .45s var(--spring) backwards; }
 @media (hover: hover) { [data-motion="full"] button:not(:disabled):hover { translate: 0 -2px; filter: brightness(1.15); } }
 
-@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *:not(.animate-spin), *::before { animation: none !important; transition: none !important; } }
+
+/* Solid base behind More and Settings */
+html[data-glass] div.fixed.inset-0.overflow-y-auto { background-color: #1f1e1b !important;
+  background-image: radial-gradient(70% 40% at 10% 0%, color-mix(in srgb, var(--ac) 18%, transparent), transparent); }
+
+/* Fit the app to the screen */
+#root > div { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+#root > div > main { min-height: 0; overflow: hidden; }
+main > section { min-height: 0; min-width: 0; }
+main > section > div:first-child { min-width: 0; }
+main > aside { min-height: 0; height: auto; }
+
+/* Only the board row shrinks; names and controls keep the full column width */
+main > section > div:first-child { width: 100%; max-width: 640px; }
+main > section > div:first-child > .items-stretch { width: 100%; margin-inline: auto; }
+
+@media (max-width: 1023px) and (orientation: portrait) {
+  #root > div > main { display: flex; flex-direction: column; gap: 8px; padding: 6px 10px max(6px, env(safe-area-inset-bottom)); }
+  main > section { flex: none; }
+  main > section > div:first-child > .items-stretch { max-width: max(226px, calc(100dvh - 400px)); }
+  main > aside { flex: 1; }
+  main section :has(> kbd) { display: none; }
+}
+@media (min-width: 1024px), (orientation: landscape) {
+  #root > div > main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 440px); grid-template-rows: minmax(0, 1fr); }
+  main > section { container-type: size; }
+  main > section > div:first-child > .items-stretch { max-width: calc(100cqh - 170px); }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  main > section > div:first-child > :not(.items-stretch) { zoom: .8; }
+  main > section > div:first-child > .items-stretch { max-width: max(210px, calc(100dvh - 385px)); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  header > div:first-child { padding-block: 3px; }
+  #root > div > main { padding-block: 4px; }
+  main > section > div:first-child > :not(.items-stretch) { zoom: .7; }
+  main > section > div:first-child > .items-stretch { max-width: calc(100cqh - 100px); }
+  main section :has(> kbd) { display: none; }
+}
+@media (max-width: 560px) {
+  header > div:first-child { flex-wrap: wrap; gap: 6px; padding: 6px 10px; }
+  header > div:first-child > div:last-child { width: 100%; }
+  header > div:first-child > div:last-child > button { flex: 1; justify-content: center; }
+}
+
+/* Comfort: no accidental text selection, tap flashes or rubber-band scrolling; easier targets on touch */
+html { overscroll-behavior: none; }
+button, header, main > section { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+button { touch-action: manipulation; }
+@media (pointer: coarse) { header button, .tabs > button { min-height: 38px; } select, input[type="range"] { min-height: 40px; } }
+.fixed.inset-0.overflow-y-auto { overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom); }
+
+/* Consistent form controls and panels */
+.fixed.inset-0.overflow-y-auto :is(select, input:not([type="checkbox"], [type="range"])) { min-height: 42px; border-radius: 12px; border: 1px solid #ffffff1a; background: #2b2926; padding-inline: 10px; }
+.fixed.inset-0.overflow-y-auto [role="tablist"] > button { flex: none; white-space: nowrap; }
+select:focus-visible, input:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
