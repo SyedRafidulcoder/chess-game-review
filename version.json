@@ -1,12 +1,12 @@
 {
-  "version": "1.7.0",
+  "version": "1.7.1",
   "apkVersion": "1.1",
   "apkVersionCode": 2,
-  "buildTime": "2026-12-23T08:26:46.641Z",
+  "buildTime": "2026-12-23T08:44:10.504Z",
   "htmlUrl": "https://raw.githubusercontent.com/SyedRafidulcoder/chess-game-review/main/chess-review.html",
   "htmlDownloadUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/chess-review.html",
-  "htmlSha256": "1ce88b83e83fa2658892667635bea6270050a81b70ef8f5918d99213528331a3",
-  "htmlSize": 3400969,
+  "htmlSha256": "62439b91bd522e2b081c2826ca5b59547125fd027f25a4b6394bb3974d804d04",
+  "htmlSize": 3405612,
   "apkUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/ChessReview.apk",
-  "notes": "Liquid glass UI, new animations, move effects and the Tricky classification."
+  "notes": "Better screen fit, bug fixes, reopens your last game, solid panels by default."
 }
