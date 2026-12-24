@@ -1,6 +1,7 @@
 import { PROVIDERS } from '../utils/cloudEval';
 import { BOARD_THEMES, type BoardThemeId } from '../types/chess';
 import { CORES, type Settings } from '../utils/settings';
+import { THREADS_AVAILABLE } from '../utils/stockfishWorker';
 
 interface Props { settings: Settings; onChange: (patch: Partial<Settings>) => void; onClose: () => void }
 const field = 'w-full rounded-lg bg-[#22201d] p-2.5 text-sm ring-1 ring-white/10';
@@ -74,6 +75,11 @@ export function SettingsPage({ settings: s, onChange, onClose }: Props) {
         {toggle('Battery saver (2 cores, 16 MB each)', s.saver, (v) => onChange({ saver: v }))}
         {num('Engine lines shown', 'lines', [1, 2, 3, 4, 5])}
         {num(`CPU cores to use (this device has ${CORES})`, 'engines', Array.from({ length: CORES }, (_, i) => i + 1))}
+        {THREADS_AVAILABLE ? (
+          toggle('Multi-threaded engine (all cores on one position)', s.multiThread, (v) => onChange({ multiThread: v }))
+        ) : (
+          <p className="text-xs text-[#a5a29b]">Multi-threading is not available here; each core runs its own engine. It needs the app served to a browser such as Chrome (see the README).</p>
+        )}
         {num('Memory per core', 'hashMb', [16, 32, 64, 128, 256], ' MB')}
         <p className="text-xs text-[#a5a29b]">Hash memory in total: {s.engines * s.hashMb} MB, plus the engines themselves. If the app crashes or reloads, lower cores or memory. Using every core can make scrolling less smooth.</p>
       </div>

@@ -19,7 +19,8 @@ const shim = `<script>
   var Native = window.Worker;
   var urls = {};
   window.Worker = function (src, options) {
-    if (String(src).indexOf('/stockfish/') === -1) return new Native(src, options);
+    // the multi-threaded engine only runs when served (scripts/serve.mjs), so it is not inlined
+    if (String(src).indexOf('/stockfish/') === -1 || String(src).indexOf('turbo.js') !== -1) return new Native(src, options);
     var key = String(src).indexOf('turbo') === -1 ? 'single' : 'turbo';
     if (!urls[key]) {
       // A file:// page can't share blob URLs with its worker, so the worker unpacks the WASM itself.

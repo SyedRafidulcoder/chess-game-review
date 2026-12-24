@@ -15,7 +15,7 @@
 var IS_ASYNCIFY = 0;
 var enginePartsCount = 0;
 var isASMEngine = 0;
-var engineTotalBytes=1622036;
+var engineTotalBytes=1609294;
 
 var Stockfish;
 function INIT_ENGINE() {

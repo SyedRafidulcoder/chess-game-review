@@ -31,6 +31,7 @@ import {
 } from './utils/chessHelpers';
 import { buildReviewSummary, classifyMove } from './utils/classifier';
 import { EnginePool } from './utils/enginePool';
+import { THREADS_AVAILABLE } from './utils/stockfishWorker';
 import { playChessSound, setSoundMuted } from './utils/audio';
 import {
   applyNativeUpdateAndReload,
@@ -124,7 +125,7 @@ export function App() {
   const [flipped, setFlipped] = useState(false);
   const [settings, setSettings] = useState(loadSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { themeId, arrows: showTop3Arrows, lines, engines, hashMb, sources, saver, fast } = settings;
+  const { themeId, arrows: showTop3Arrows, lines, engines, hashMb, sources, saver, fast, multiThread } = settings;
   const updateSettings = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
   useEffect(() => {
     saveSettings(settings);
@@ -184,7 +185,14 @@ export function App() {
       const runId = ++analysisRunIdRef.current;
       const engine = ensureEngine();
       const perf = loadSettings();
-      engine.configure(perf.saver ? Math.min(2, perf.engines) : perf.engines, perf.saver ? 16 : perf.hashMb, perf.lines, perf.fast);
+      const cores = perf.saver ? Math.min(2, perf.engines) : perf.engines;
+      const hashMb = perf.saver ? 16 : perf.hashMb;
+      if (THREADS_AVAILABLE && perf.multiThread && cores > 1) {
+        // one engine on all cores, with the same total hash memory
+        engine.configure(1, Math.min(512, hashMb * cores), perf.lines, perf.fast, cores);
+      } else {
+        engine.configure(cores, hashMb, perf.lines, perf.fast);
+      }
       engine.sources = perf.sources;
 
       setEvaluations(new Map());
@@ -282,7 +290,7 @@ export function App() {
     if (telemetry.status === 'idle' && moves.length && analyses.size >= moves.length) saveGame(meta, moves, analyses);
   }, [telemetry.status, analyses, meta, moves]);
 
-  const perfKey = `${lines}/${engines}/${hashMb}/${sources.join()}/${saver}/${fast}`;
+  const perfKey = `${lines}/${engines}/${hashMb}/${sources.join()}/${saver}/${fast}/${multiThread}`;
   const appliedPerf = useRef(perfKey);
   useEffect(() => {
     if (settingsOpen || appliedPerf.current === perfKey) return;

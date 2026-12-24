@@ -47,6 +47,13 @@ npm run build:apk        # Signed ChessReview.apk (requires Android SDK CLI tool
 npm run build:all        # Build HTML, version.json, and ChessReview.apk
 ```
 
+### Multi-threaded engine
+Off by default: for whole-game reviews, one engine per core is expected to be faster. Turn it on in Settings to compare. Stockfish can only use several threads on a cross-origin isolated page, so this does not work in the APK or when `chess-review.html` is opened as a file. Run the included server (Node only, Termux works) and open the address in Chrome:
+```bash
+node scripts/serve.mjs   # http://localhost:8080
+```
+`npm run dev` and `npm run preview` send the same headers.
+
 ### Publishing an Update
 1. Bump `"version"` in `package.json`.
 2. Run `UPDATE_NOTES="What changed" npm run build:standalone` (updates `chess-review.html` and regenerates `version.json` with the new SHA-256 hash).
@@ -75,7 +82,7 @@ npm run build:all        # Build HTML, version.json, and ChessReview.apk
 
 - React 19 + Vite + TypeScript + Tailwind CSS v4
 - `chess.js` & `react-chessboard` v5
-- `stockfish` 19 lite, single-threaded (WASM, GPLv3) in a Web Worker
+- Stockfish 19 Lite turbo (WASM, GPLv3): one single-threaded engine per core, with an optional multi-threaded mode when served cross-origin isolated
 - `recharts` & `lucide-react`
 - Web Audio API
 - Android WebView wrapper (`android/`, zero external dependencies, built with `aapt2` + `javac` + `d8` + `zipalign` + `apksigner`)

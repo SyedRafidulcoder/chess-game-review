@@ -1,7 +1,7 @@
 {
   "name": "chess-review",
   "private": true,
-  "version": "1.8.1",
+  "version": "1.9.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,8 @@
     "build:apk": "bash scripts/build-apk.sh",
     "build:all": "npm run build:standalone && npm run build:apk",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "serve": "node scripts/serve.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

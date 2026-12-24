@@ -1,0 +1,10 @@
+const {spawn}=require('child_process'),fs=require('fs');
+const src=fs.readFileSync('/home/claude/w/src/src/benchmark.cpp','utf8').split('Defaults = {')[1].split('};')[0];
+const P=[...src.matchAll(/^\s*"([^"=]*\/[^"]*)"/gm)].map(m=>m[1]).filter((_,i)=>i%2==0).slice(0,24);
+const p=spawn(process.execPath,[process.argv[2]],{cwd:process.argv[3],stdio:['pipe','pipe','pipe']});
+let b='',i=0;const go=()=>p.stdin.write(`position fen ${P[i]}\ngo nodes 300000\n`);
+p.stdout.on('data',d=>{b+=d;const L=b.split('\n');b=L.pop();for(const l of L){if(l==='readyok')go();if(l.startsWith('bestmove')){if(++i<P.length)go();else p.stdin.write('profdump\n')}}});
+let e='';p.stderr.on('data',d=>{e+=d;if(/PROF.*\n/.test(e)){console.log(e.match(/PROF.*/)[0]);p.stdin.write('quit\n')}});
+p.stdin.write('uci\nisready\n');
+p.on('exit',c=>{console.log('exit',c,'positions',i,e.slice(0,300));process.exit(0)});
+setTimeout(()=>{console.log('timeout at',i,e.slice(0,300));p.kill();process.exit(1)},270000);

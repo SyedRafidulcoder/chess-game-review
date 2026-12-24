@@ -22,6 +22,29 @@ index cd9103f..f213fb9 100644
 +
 +EXTRACXXFLAGS += $(XFLAGS)
 +EXTRALDFLAGS += $(XFLAGS)
+diff --git a/src/nnue/nnue_feature_transformer.h b/src/nnue/nnue_feature_transformer.h
+index 6190c16..5e4899e 100644
+--- a/src/nnue/nnue_feature_transformer.h
++++ b/src/nnue/nnue_feature_transformer.h
+@@ -358,13 +358,12 @@ class FeatureTransformer {
+                 vec_t mul0 = vec_packus_16(acc0a, acc0b);
+                 vec_t mul1 = vec_packus_16(acc1a, acc1b);
+ 
+-                vec_t low = wasm_u16x8_extmul_low_u8x16(mul0, mul1);
+-                vec_t hi  = wasm_u16x8_extmul_high_u8x16(mul0, mul1);
++                // Shift in 16 bits, then narrow: every value is <= 127, so this
++                // is exact and avoids the byte shuffle and the 8-bit shift.
++                vec_t low = wasm_u16x8_shr(wasm_u16x8_extmul_low_u8x16(mul0, mul1), 9);
++                vec_t hi  = wasm_u16x8_shr(wasm_u16x8_extmul_high_u8x16(mul0, mul1), 9);
+ 
+-                // equivalent to vuzp2_u8
+-                vec_t merged = wasm_i8x16_shuffle(low, hi, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21,
+-                                                  23, 25, 27, 29, 31);
+-                vec_t result = wasm_u8x16_shr(merged, 1);
++                vec_t result = wasm_u8x16_narrow_i16x8(low, hi);
+     #else
+                 vec_t sum0a = vec_slli_16(vec_max_16(vec_min_16(acc0a, FtMax), Zero), shift);
+                 vec_t sum0b = vec_slli_16(vec_max_16(vec_min_16(acc0b, FtMax), Zero), shift);
 diff --git a/src/search.cpp b/src/search.cpp
 index b91d90b..c7ee428 100644
 --- a/src/search.cpp

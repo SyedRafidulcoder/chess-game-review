@@ -38,6 +38,7 @@ export class EnginePool {
   }
   private size = 1;
   private hashMb = 32;
+  private threads = 1;
   private lines = 3;
   public sources: string[] = [];
   private shown = 3;
@@ -48,9 +49,10 @@ export class EnginePool {
     return `${this.fast ? 'f' : ''}${depth} ${fen}`;
   }
 
-  public configure(size: number, hashMb: number, lines: number, fast = true) {
+  public configure(size: number, hashMb: number, lines: number, fast = true, threads = 1) {
     this.fast = fast;
-    if (size !== this.size || hashMb !== this.hashMb) this.terminate();
+    if (size !== this.size || hashMb !== this.hashMb || threads !== this.threads) this.terminate();
+    this.threads = threads;
     this.size = size;
     this.hashMb = hashMb;
     this.shown = fast ? Math.min(2, lines) : lines;
@@ -63,18 +65,26 @@ export class EnginePool {
 
   public init(): Promise<void> {
     if (!this.starting) {
-      const all = Array.from({ length: this.size }, () => new StockfishEngine(this.hashMb));
+      const all = Array.from({ length: this.size }, () => new StockfishEngine(this.hashMb, undefined, this.threads));
       this.engines = all;
-      this.starting = Promise.allSettled(all.map((e) => e.init())).then((results) => {
+      this.starting = Promise.allSettled(all.map((e) => e.init())).then((results): void | Promise<void> => {
         const alive = all.filter((_, i) => results[i].status === 'fulfilled');
         all.filter((e) => !alive.includes(e)).forEach((e) => e.terminate());
         if (this.engines !== all) return;
         this.engines = alive;
         if (!alive.length) {
           this.starting = null;
+          // multi-threaded engine failed to start: use one single-threaded engine per core
+          if (this.threads > 1) {
+            this.size = this.threads;
+            this.hashMb = Math.max(16, Math.floor(this.hashMb / this.threads));
+            this.threads = 1;
+            return this.init();
+          }
           throw (results[0] as PromiseRejectedResult).reason;
         }
-        this.onName?.(`${alive[0].getEngineName()} \u00d7${alive.length}`);
+        const count = this.threads > 1 ? `${this.threads} threads` : `\u00d7${alive.length}`;
+        this.onName?.(`${alive[0].getEngineName()} ${count}`);
       });
     }
     return this.starting;

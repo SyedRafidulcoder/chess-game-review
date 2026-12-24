@@ -1,12 +1,12 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "apkVersion": "1.1",
   "apkVersionCode": 2,
-  "buildTime": "2026-12-23T09:48:05.864Z",
+  "buildTime": "2026-12-24T11:42:42.121Z",
   "htmlUrl": "https://raw.githubusercontent.com/SyedRafidulcoder/chess-game-review/main/chess-review.html",
   "htmlDownloadUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/chess-review.html",
-  "htmlSha256": "7ab00b7e8632965690ab9dbf796890425dcac9e01fa5f26af7b2e18701fc55c7",
-  "htmlSize": 3406052,
+  "htmlSha256": "64fb21d6f948e78324f205d40de2c6d6e2ff15a8f2ac2e314783973b3a1fee20",
+  "htmlSize": 5692765,
   "apkUrl": "https://github.com/SyedRafidulcoder/chess-game-review/raw/main/ChessReview.apk",
-  "notes": "Fast analysis mode: reviews finish much sooner."
+  "notes": "Uses the optimized Stockfish turbo engine. Optional multi-threaded mode when run through the local server."
 }

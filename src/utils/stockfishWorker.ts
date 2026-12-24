@@ -79,12 +79,15 @@ function getSideToMove(fen: string): 'w' | 'b' {
   return parts[1] === 'b' ? 'b' : 'w';
 }
 
-// The turbo build needs relaxed SIMD and JSPI (Chrome / Android WebView 137+).
-const TURBO =
+// Turbo needs relaxed SIMD. The single-threaded build also needs JSPI (Chrome 137+);
+// the multi-threaded one needs a cross-origin isolated page (never true in Android WebView).
+const RELAXED =
   typeof WebAssembly === 'object' &&
-  'Suspending' in WebAssembly &&
   WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,15,1,13,0,65,1,253,15,65,2,253,15,253,128,2,11]));
-const ENGINE_URL = `/stockfish/stockfish-19-lite-${TURBO ? 'turbo-single' : 'single'}.js`;
+const TURBO = RELAXED && 'Suspending' in WebAssembly;
+export const THREADS_AVAILABLE = RELAXED && globalThis.crossOriginIsolated === true;
+const SINGLE_URL = `/stockfish/stockfish-19-lite-${TURBO ? 'turbo-single' : 'single'}.js`;
+const MULTI_URL = '/stockfish/stockfish-19-lite-turbo.js';
 
 export class StockfishEngine {
   private worker: Worker | null = null;
@@ -97,8 +100,11 @@ export class StockfishEngine {
 
   private hashMb: number;
 
-  constructor(hashMb = 32, onInitStatus?: (name: string) => void) {
+  private threads: number;
+
+  constructor(hashMb = 32, onInitStatus?: (name: string) => void, threads = 1) {
     this.hashMb = hashMb;
+    this.threads = THREADS_AVAILABLE ? threads : 1;
     this.onInitStatus = onInitStatus;
   }
 
@@ -112,7 +118,7 @@ export class StockfishEngine {
 
     this.initPromise = new Promise<void>((resolve, reject) => {
       try {
-        const worker = new Worker(ENGINE_URL);
+        const worker = new Worker(this.threads > 1 ? MULTI_URL : SINGLE_URL);
         this.worker = worker;
 
         let uciOk = false;
@@ -127,12 +133,13 @@ export class StockfishEngine {
           if (!msg) return;
 
           if (msg.startsWith('id name ')) {
-            this.engineName = msg.replace('id name ', '').trim() + (TURBO ? ' Turbo' : '');
+            this.engineName = msg.replace('id name ', '').trim() + (this.threads > 1 || TURBO ? ' Turbo' : '');
             this.onInitStatus?.(this.engineName);
           }
 
           if (msg === 'uciok' && !uciOk) {
             uciOk = true;
+            if (this.threads > 1) worker.postMessage(`setoption name Threads value ${this.threads}`);
             worker.postMessage(`setoption name Hash value ${this.hashMb}`);
             worker.postMessage(`setoption name MultiPV value ${this.multiPv}`);
             worker.postMessage('isready');
